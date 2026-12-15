@@ -1,0 +1,36 @@
+<!DOCTYPE html><html><head>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@900&display=block" rel="stylesheet">
+<style>html,body{margin:0;background:transparent}</style></head><body>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#141b24"/><stop offset="1" stop-color="#05070a"/></linearGradient>
+    <radialGradient id="glow" cx="50%" cy="56%" r="50%"><stop offset="0" stop-color="#c6ff2e" stop-opacity=".28"/><stop offset="1" stop-color="#c6ff2e" stop-opacity="0"/></radialGradient>
+    <linearGradient id="clay" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a170c"/><stop offset="1" stop-color="#8a3519"/></linearGradient>
+    <linearGradient id="five" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6ff8a"/><stop offset="1" stop-color="#b4f000"/></linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".55"/></filter>
+    <clipPath id="sq"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+  </defs>
+  <g filter="url(#shadow)"><rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/></g>
+  <g clip-path="url(#sq)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#glow)"/>
+    <!-- floodlights -->
+    <g fill="#fff" opacity=".9"><circle cx="300" cy="230" r="9"/><circle cx="512" cy="205" r="9"/><circle cx="724" cy="230" r="9"/></g>
+    <g fill="#cfe6ff" opacity=".10"><path d="M300 230 L160 760 L460 760Z"/><path d="M512 205 L380 760 L644 760Z"/><path d="M724 230 L564 760 L864 760Z"/></g>
+    <!-- stadium track in perspective -->
+    <ellipse cx="512" cy="640" rx="372" ry="170" fill="url(#clay)"/>
+    <ellipse cx="512" cy="640" rx="262" ry="102" fill="#0b1d11"/>
+    <g fill="none" stroke="#fff3ea" stroke-opacity=".22" stroke-width="3">
+      <ellipse cx="512" cy="640" rx="350" ry="157"/><ellipse cx="512" cy="640" rx="328" ry="144"/><ellipse cx="512" cy="640" rx="306" ry="130"/><ellipse cx="512" cy="640" rx="284" ry="116"/>
+    </g>
+    <!-- glowing progress lap -->
+    <path d="M512 797 A350 157 0 1 1 852 610" fill="none" stroke="#c6ff2e" stroke-width="26" stroke-linecap="round" opacity=".35" filter="url(#soft)"/>
+    <path d="M512 797 A350 157 0 1 1 852 610" fill="none" stroke="#c6ff2e" stroke-width="12" stroke-linecap="round"/>
+    <circle cx="852" cy="610" r="34" fill="#c6ff2e" opacity=".45" filter="url(#soft)"/>
+    <circle cx="852" cy="610" r="14" fill="#fff"/>
+  </g>
+  <!-- the 5 -->
+  <text x="512" y="660" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="560" fill="#000" opacity=".45" filter="url(#soft)">5</text>
+  <text x="512" y="640" text-anchor="middle" font-family="Big Shoulders Display" font-weight="900" font-size="560" fill="url(#five)">5</text>
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#fff" stroke-opacity=".08" stroke-width="2"/>
+</svg></body></html>
