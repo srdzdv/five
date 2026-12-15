@@ -1,0 +1,92 @@
+# FIVE. Walking Arena
+
+A big-screen display that turns a walking-pad workout into a game. It connects to the treadmill over Bluetooth, drives the belt speed, and throws sprints, voice coaching, kaiju and a living stadium track at you so you keep walking.
+
+Built for a daily goal of a set distance (2.5–10 mi) plus a calorie target. It's designed for a large screen (1440×900 and up).
+
+## What it does
+
+- **Live treadmill data and speed control.** It uses the standard Bluetooth Fitness Machine Service (FTMS), read through Web Bluetooth. It's been tested with a Urevo walking pad (`URTM059`). Treadmills without speed control run in "coach mode", where the app tells you what speed to set.
+- **Workout modes:** Manual, Cruise, Spicy and Chaos. Each one drifts the speed and fires sprint events (Surge, Max Blast, Pyramid, Strobe, Mystery Box, Bounty) with combos and XP.
+- **Finishing kick.** The last 0.3 mi of every mile is run at top speed.
+- **SLOW button.** It drops the belt to 1.5 mph for 60 seconds.
+- **Voice coach and narrator.** Motivational quotes are read aloud. Between them, a narrator gives live stats, hype lines and passages from Marcus Aurelius' *Meditations*.
+- **Hype engine (Three.js).** 25 workout animations, plus the **Kaiju Squad**: 10 original kaiju that smash QUIT, LAZY, FEAR, EXCUSES and other enemies every few minutes.
+- **Living stadium track:**
+  - a camera that keeps changing shots: wide, chase, orbit, low, top-down and dolly;
+  - **lava** during sprints;
+  - **snow** in slow portions;
+  - **gold** on the Golden Mile;
+  - **cosmic** overtime after the goal.
+- **Progress tracking:** XP, levels, badges, daily quests, mile splits, a personal-best ghost pacer, a streak calendar and a 6-month "don't break the chain" view.
+- **Calories** come from the ACSM walking equations plus a Mifflin-St Jeor BMR. Set your own body profile in Settings.
+
+## Requirements
+
+- macOS (the scripts use zsh, `open` and Homebrew paths)
+- Google Chrome, for Web Bluetooth
+- Node.js 20.12 or later
+- MySQL server (`brew install mysql`). The app runs its **own** instance with a private data folder on port 3307, so it never touches other MySQL data on the machine.
+
+## Getting started
+
+```sh
+git clone https://github.com/srdzdv/five.git
+cd five
+./start.sh
+```
+
+On the first run, `start.sh` does the following:
+
+1. Runs `setup-db.sh`. This creates `./mysql-data`, starts MySQL on `127.0.0.1:3307`, and writes random database passwords to `.env`.
+2. Installs the npm dependencies.
+3. Starts the server on <http://localhost:8765> and opens it in Chrome.
+
+After that, `./start.sh` only starts whatever isn't running yet.
+
+In the app, click **CONNECT TREADMILL** and pick your treadmill from Chrome's device list. Or click **DEMO** to try the simulator: it has 1×, 10× and 60× speeds.
+
+### One-click Mac launcher (optional)
+
+```sh
+./mac/build-app.sh
+```
+
+This builds `~/Desktop/FIVE.app`. The launcher expects the project at `~/Research/five-arena`; set `FIVE_DIR` to use another location.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|---|---|
+| ↵ | Start the belt / resume |
+| Space | Stop the belt |
+| P | Pause / resume the workout |
+| ↑ / ↓ | Cruise speed ±0.2 mph |
+| S | Trigger a sprint event |
+| X | Skip the current event |
+| L | Slow minute (1.5 mph for 60 s) |
+| K | Summon a kaiju |
+| M | Cycle workout mode |
+| Q | Show a quote |
+| H | Replay a random unlocked hype animation |
+| J | 6-month chain view |
+| T | Trophies, Hype Dex and history |
+| F | Fullscreen |
+
+## How it's built
+
+| File | Role |
+|---|---|
+| `index.html` | The whole app: UI, FTMS Bluetooth, workout engine, stadium renderer, voice |
+| `hype.js` | Three.js hype animations and the Kaiju Squad (ES module) |
+| `server.mjs` | Local Node server (127.0.0.1 only): serves the page and a small JSON API backed by MySQL |
+| `setup-db.sh`, `start.sh` | Database setup and startup |
+| `mac/` | Source for the Mac launcher app |
+
+Progress is stored in MySQL (profile + workouts). The browser keeps an offline copy in `localStorage` and syncs it when the server is available. **Settings** can export and import all progress as JSON.
+
+## Safety notes
+
+- You can always stop the belt with **Space** or the STOP button, and with the treadmill's own remote.
+- Animations avoid strobing: full-screen flashes are faint and rate-limited. Animations can be turned off in Settings.
+- Speed changes are announced with a countdown before they happen.
