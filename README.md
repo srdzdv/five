@@ -60,7 +60,8 @@ Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a
 
 - The belt holds one speed for the whole focus block (1.6 mph by default; ↑/↓ change it by 0.1). No sprints, no voice, no animations.
 - When focus ends, a soft chime plays and the belt stops (or drops to a 1.0 mph stroll, in Settings). A quieter chime comes 1 minute before, so you can finish your thought.
-- After the rest it waits for you to step on and press ↵, unless you turn on auto-start. The belt never starts without a 3-second countdown.
+- When the rest ends, the next focus starts by itself. If the belt was stopped, you get a 10-second countdown to step on (Space waits instead, then ↵ when you're ready). Otherwise the belt never starts without a 3-second countdown.
+- A grid of 8 pomodoros per day fills in as you go (the one in progress fills like a clock); a second row appears after 8.
 - If you stop the belt with the remote, the focus clock holds until it moves again.
 - The tab title shows the time left, and a desktop notification appears at each change if the window isn't in front.
 - Under the timer: today's distance, walking time, calories and current mile lap, plus a mini track (one lap = one mile) and the daily-goal bar. Calories use the body profile from the arena's Settings.

@@ -85,8 +85,14 @@
   @media (prefers-reduced-motion: reduce) { .lap, .goal .bar i { transition: none; } }
   .today { margin-top: 18px; display: flex; gap: 22px; color: var(--dim); font-size: 13px; flex-wrap: wrap; justify-content: center; }
   .today b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
-  .tomatoes { display: flex; gap: 6px; margin-top: 12px; min-height: 8px; }
-  .tomatoes i { width: 8px; height: 8px; border-radius: 50%; background: var(--focus); opacity: .8; }
+  .poms { margin-top: 22px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .poms-head { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .12em; }
+  .poms-head b { color: var(--text); font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; margin-left: 6px; }
+  .pomgrid { display: grid; grid-template-columns: repeat(8, 26px); gap: 10px; }
+  .pom { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); position: relative; }
+  .pom.done { background: var(--focus); border-color: var(--focus); }
+  .pom.done::after { content: ''; position: absolute; left: 8px; top: 5px; width: 6px; height: 10px; border: solid #14130f; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .pom.now { border-color: var(--focus); background: conic-gradient(var(--focus) var(--p), transparent 0); }
 
   details { width: 100%; max-width: 560px; padding: 0 20px 24px; color: var(--dim); font-size: 14px; }
   summary { cursor: pointer; list-style: none; text-align: center; font-size: 13px; }
@@ -132,6 +138,7 @@
     <button class="btn" id="end" hidden>End<kbd>Esc</kbd></button>
   </div>
 
+  <div class="poms"><div class="poms-head">Pomodoros today<b id="pomCount">0 / 8</b></div><div class="pomgrid" id="pomGrid"></div></div>
   <div class="stats">
     <div class="tile"><div class="k">Distance</div><div class="v"><span id="stDist">0.00</span><small>mi</small></div><div class="s" id="stDistS">today</div></div>
     <div class="tile"><div class="k">Walking</div><div class="v" id="stTime">0:00</div><div class="s" id="stTimeS">avg -- mph</div></div>
@@ -152,7 +159,6 @@
     <div class="goal"><span>Daily goal</span><div class="bar"><i id="goalBar"></i></div><span id="goalText">0.00 / 5.00 mi</span></div>
   </div>
   <div class="today" id="today"></div>
-  <div class="tomatoes" id="tomatoes"></div>
   <div class="warn" id="warn"></div>
 </main>
 
@@ -163,7 +169,6 @@
     <label for="sRest">Rest (minutes)</label><input type="number" id="sRest" min="1" max="30" step="1">
     <label for="sRestMode">During rest</label>
     <select id="sRestMode"><option value="stop">Stop the belt</option><option value="stroll">Slow stroll (1.0 mph)</option></select>
-    <label for="sAuto">Start the next focus automatically</label><input type="checkbox" id="sAuto">
     <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
     <label for="sSound">Sounds</label><input type="checkbox" id="sSound">
     <div class="keys"><span>↵ start / next</span><span>Space pause</span><span>↑ ↓ speed</span><span>N skip</span><span>Esc end and stop belt</span></div>
@@ -174,7 +179,7 @@
 'use strict';
 // ------------------------------------------------------------ settings and today's log
 const KMH = 1.609344, MIN_MPH = 0.6, MAX_MPH = 3.0, STROLL_MPH = 1.0;
-const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'stop', autoNext: false, warn: true, sound: true };
+const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'stop', warn: true, sound: true };
 const S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('five-focus-settings') || '{}'));
 const saveSettings = () => localStorage.setItem('five-focus-settings', JSON.stringify(S));
 const dayKey = () => new Date().toLocaleDateString('en-CA');
@@ -384,7 +389,7 @@ function setPhase(phase, mins) {
 
 // a short, soft countdown before the belt moves, so you are standing on it
 function beltCountdown(secs, then) {
-  clearInterval(T.countdown);
+  clearInterval(T.countdown); T.countSecs = secs;
   if (!belt.canDrive() || belt.moving()) return then();
   let n = secs; T.counting = n; render(); SOUND.tick();
   T.countdown = setInterval(() => {
@@ -395,12 +400,16 @@ function beltCountdown(secs, then) {
   }, 1000);
 }
 
-function cancelCountdown() { clearInterval(T.countdown); T.countdown = null; T.counting = 0; render(); }
+function cancelCountdown() {
+  clearInterval(T.countdown); T.countdown = null; T.counting = 0;
+  if (T.phase === 'rest') { T.phase = 'ready'; document.body.dataset.phase = 'ready'; }   // waits for Enter instead
+  render();
+}
 
-function startFocus() {
+function startFocus(countSecs = 3) {
   audio();
   if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
-  beltCountdown(3, () => {
+  beltCountdown(countSecs, () => {
     setPhase('focus', S.focusMin); openBlock();
     SOUND.focusStart(); keepAwake(true);
     belt.start(S.mph);
@@ -417,16 +426,10 @@ function startRest() {
   render();
 }
 
+// the next focus starts on its own; if the belt has to start, there are 10 seconds to step on (Space waits instead)
 function endRest() {
-  if (belt.moving() || S.autoNext) {
-    // belt still turning (stroll) or auto mode: go straight on, with the soft countdown if it has to start
-    notify('Focus', 'Back to work.');
-    startFocus();
-  } else {
-    T.phase = 'ready'; document.body.dataset.phase = 'ready';
-    SOUND.focusStart(); notify('Rest is over', 'Step on and press Enter when you are ready.');
-    render();
-  }
+  notify('Focus', belt.canDrive() && !belt.moving() ? 'Belt starts in 10 seconds. Step on.' : 'Back to work.');
+  startFocus(10);
 }
 
 function togglePause() {
@@ -505,7 +508,7 @@ function render() {
   $('ring').style.strokeDashoffset = String(339.29 * frac);
 
   let note;
-  if (T.counting) note = 'Step on and hold the rail.';
+  if (T.counting) note = T.countSecs > 3 ? 'Rest is over. Step on the belt. Space to wait.' : 'Step on and hold the rail.';
   else if (p === 'idle') note = `Walk slowly, work steadily. ${S.focusMin} minutes on, ${S.restMin} off.`;
   else if (p === 'ready') note = 'Step on the belt, then press Enter.';
   else if (T.paused) note = p === 'focus' ? 'Belt stopped. Press Space to carry on.' : 'Rest paused.';
@@ -522,10 +525,14 @@ function render() {
   $('end').hidden = p === 'idle';
 
   const d = today();
-  $('today').innerHTML = `<span>Today <b>${d.sessions}</b> ${d.sessions === 1 ? 'session' : 'sessions'}</span>`
-    + `<span><b>${Math.round(d.focusS / 60)}</b> min focused</span>`;
+  $('today').innerHTML = `<span><b>${Math.round(d.focusS / 60)}</b> min focused today</span>`;
   renderStats(d);
-  $('tomatoes').innerHTML = '<i></i>'.repeat(Math.min(d.sessions, 16));
+  // 8 slots a day, another row of 8 once those are full; the one in progress fills like a clock
+  const done = d.sessions, inProg = p === 'focus' && !T.counting, slots = Math.max(8, Math.ceil((done + (inProg ? 1 : 0)) / 8) * 8);
+  const pct = inProg ? Math.round((1 - T.left / T.total) * 100) : 0;
+  const grid = Array.from({ length: slots }, (_, i) => i < done ? '<i class="pom done"></i>' : i === done && inProg ? `<i class="pom now" style="--p:${pct}%"></i>` : '<i class="pom"></i>').join('');
+  if ($('pomGrid').dataset.k !== grid) { $('pomGrid').dataset.k = grid; $('pomGrid').innerHTML = grid; }
+  $('pomCount').textContent = `${done} / ${slots}`;
 
   document.title = running || p === 'ready' ? `${p === 'ready' ? 'Rest over' : fmt(T.left) + ' · ' + (p === 'focus' ? 'Focus' : 'Rest')}${T.paused ? ' (paused)' : ''}` : 'Focus Walk — FIVE.';
 }
@@ -573,7 +580,6 @@ const bind = (id, key, parse = v => v) => {
 bind('sFocus', 'focusMin', v => clamp(Math.round(+v) || 25, 5, 90));
 bind('sRest', 'restMin', v => clamp(Math.round(+v) || 5, 1, 30));
 bind('sRestMode', 'restMode');
-bind('sAuto', 'autoNext');
 bind('sWarn', 'warn');
 bind('sSound', 'sound');
 
