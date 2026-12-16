@@ -1257,7 +1257,7 @@ function chunks(scene, n = 220) {
     burst(c, cols, count, sp = 8, size = .45, up = 4, spreadX = 1, spreadY = 1) {
       for (let k = 0; k < count; k++) {
         const i = next; next = (next + 1) % n;
-        Object.assign(P[i], { x: c.x + rand(-spreadX, spreadX), y: c.y + rand(-spreadY, spreadY), z: c.z + rand(-.4, .4), vx: rand(-1, 1) * sp, vy: rand(.1, 1) * sp * .8 + up, vz: rand(-.3, 1) * sp * .5,
+        Object.assign(P[i], { x: c.x + rand(-spreadX, spreadX), y: c.y + rand(-spreadY, spreadY), z: c.z + rand(-.4, .4), vx: rand(-1, 1) * sp, vy: rand(.1, 1) * sp * .8 + up, vz: rand(-1, .4) * sp * .25,
           rx: rand(0, 6), ry: rand(0, 6), sx: rand(-9, 9), sy: rand(-9, 9), s: size * rand(.45, 1.4), life: rand(2.2, 3.6) });
         mesh.setColorAt(i, pick(cols));
       }
@@ -1381,8 +1381,8 @@ function kaiju(meta) {
       const { scene, w, h, shake } = api;
       lights(scene, 0xffffff, meta.light || 0xff5a1f, 1.1);
       const dir = Math.random() < .5 ? 1 : -1, gy = -h / 2;
-      const R = meta.rig(dir); const s = h * (meta.size || .66) / R.height; R.root.scale.setScalar(s); scene.add(R.root);
-      const KX = -dir * w * (meta.kx || .34), FX = dir * w * .28, fs = h * .26 / 4;
+      const R = meta.rig(dir); const s = h * (meta.size || .5) / R.height; R.root.scale.setScalar(s); scene.add(R.root);
+      const KX = -dir * w * (meta.kx || .34), FX = dir * w * .28, fs = h * .21 / 4;
       R.root.position.set(-dir * (w / 2 + 6 * s), gy - .15 * s, -1.2); R.root.rotation.y = dir * (meta.face ?? .55);
       const foe = makeFoe(scene, meta.foe, FX, gy, fs);
       const debris = chunks(scene); debris.setFloor(gy - .1);
@@ -1390,7 +1390,7 @@ function kaiju(meta) {
       const ctx = { R, foe, dir, s, gy, w, h, KX, FX, fs, scene, shake, debris, fx, smashed: false, state: {},
         smash(o = {}) {
           if (ctx.smashed) return; ctx.smashed = true; foe.smashed = true; foe.g.visible = false;
-          const c = foe.center(); debris.burst(c, foe.cols, o.count || 130, o.sp || 9, .42 * fs * 1.6, 5, 1.2 * fs * 1.5, 1.5 * fs * 1.5);
+          const c = foe.center(); debris.burst(c, foe.cols, o.count || 130, o.sp || 9, .3 * fs * 1.6, 5, 1.2 * fs * 1.5, 1.5 * fs * 1.5);
           for (let i = 0; i < 420; i++) { const a = rand(0, TAU), sp = rand(2, 13); fx.emit(c.x, c.y, c.z, Math.cos(a) * sp, Math.sin(a) * sp, rand(-2, 2), rand(.5, 1.3), pick(o.glow || HOT), 1.6); }
           foe.lv.set(dir * rand(2, 5), 9, 0); foe.spin = dir * -3; shake(1.3); flash(meta.color, .12); sfx('bigboom'); sfx('shatter');
           feed(`<b>${meta.name.toUpperCase()}</b> SMASHED <b>${foe.word}</b>`, rar(meta.rarity).c);
@@ -1447,7 +1447,7 @@ const KAIJU = {
   }),
   // 2 ── charge: a lightning boar stampedes along the bottom and plows through the couch
   kVoltusk: kaiju({
-    name: 'Voltusk', rarity: 'uncommon', color: '#6fe2ff', light: 0x6fe2ff, foe: 'couch', size: .36, hitBy: 4.4, face: 1.45, sink: true,
+    name: 'Voltusk', rarity: 'uncommon', color: '#6fe2ff', light: 0x6fe2ff, foe: 'couch', size: .28, hitBy: 4.4, face: 1.45, sink: true,
     title: 'LAZY: GORED', sub: 'VOLTUSK CHARGES THROUGH THE COUCH', lines: ['Voltusk just gored the couch. No lazy today.', 'Couch destroyed. Keep moving.'],
     rig() {
       const R = { root: new THREE.Group(), eyes: [], arms: [], legs: [], tail: [], heads: [], jaws: [], mouths: [] };
@@ -1492,7 +1492,7 @@ const KAIJU = {
   }),
   // 4 ── chomp: a sea serpent erupts beside the boxes and swallows the excuses
   kTidecrusher: kaiju({
-    name: 'Tidecrusher', rarity: 'rare', color: '#4fb6ff', light: 0x4fb6ff, foe: 'boxes', hitBy: 4.3,
+    name: 'Tidecrusher', rarity: 'rare', color: '#4fb6ff', light: 0x4fb6ff, foe: 'boxes', hitBy: 4.3, size: .5,
     title: 'EXCUSES: EATEN', sub: 'TIDECRUSHER SWALLOWS THEM WHOLE', lines: ['Tidecrusher just ate your excuses.', 'No excuses left. Keep walking.'],
     rig() {
       const R = { root: new THREE.Group(), eyes: [], arms: [], legs: [], tail: [], heads: [], jaws: [], mouths: [], segs: [] };
@@ -1526,8 +1526,8 @@ const KAIJU = {
   }),
   // 5 ── leap + punch: an iron-fisted ape vaults over and punches through the wall
   kIronjaw: kaiju({
-    name: 'Ironjaw', rarity: 'epic', color: '#c26bff', light: 0xc26bff, foe: 'wall', size: .58, hitBy: 4.5, sink: true,
-    title: "I CAN'T: PUNCHED OUT", sub: 'IRONJAW BREAKS THROUGH THE WALL', lines: ['Ironjaw just punched through I cannot. Yes you can.', 'Wall down. Nothing can stop you.'],
+    name: 'Ironjaw', rarity: 'epic', color: '#c26bff', light: 0xc26bff, foe: 'wall', size: .44, hitBy: 4.5, sink: true,
+    title: "I CAN'T: KO'D", sub: 'IRONJAW BREAKS THROUGH THE WALL', lines: ['Ironjaw just punched through I cannot. Yes you can.', 'Wall down. Nothing can stop you.'],
     rig: () => biped({ skin: 0x2d2a33, belly: 0x5a5560, acc: 0x8d8d99, fist: 0xb7bccc, fistEm: 0x1a1a22, eye: 0xff2bd6, spikes: 0, tailN: 0, bw: 2.3, bh: 2.2, armL: 3.2, arm: .75, snout: .45, leg: .9, lean: .35 }),
     update(t, dt, c, T) {
       const { R, dir, s, gy, w, h } = c, startX = -dir * (w / 2 + 6 * s), landX = c.FX - dir * 3.2 * s, hopY = h * .62;
@@ -1574,7 +1574,7 @@ const KAIJU = {
   // 7 ── spike volley: a plated kaiju whips its tail and fires plates at the calendar
   kThornback: kaiju({
     name: 'Thornback', rarity: 'uncommon', color: '#ffc23d', light: 0xffc23d, foe: 'calendar', hitBy: 4.6,
-    title: 'TOMORROW: CANCELLED', sub: 'THORNBACK SAYS TODAY', lines: ['Thornback just cancelled tomorrow. Today is the day.', 'Not tomorrow. Today.'],
+    title: 'TOMORROW: DENIED', sub: 'THORNBACK CANCELS TOMORROW · TODAY IS THE DAY', lines: ['Thornback just cancelled tomorrow. Today is the day.', 'Not tomorrow. Today.'],
     rig: () => biped({ skin: 0x6b5a2a, belly: 0xc9b47c, acc: 0xffc23d, accEm: 0x3a2a00, eye: 0xff5a1f, plates: true, spikes: 9, spikeSize: 1.3, tailN: 6, tailSpikes: true, snout: .8, headSize: .85, lean: .3 }),
     setup(c) { c.state.p = []; const m = kmat(0xffc23d, 0x3a2a00); for (let i = 0; i < 5; i++) { const x = M(new THREE.ConeGeometry(.45, 1.4, 4), m, 0, -99, 0, c.scene); x.scale.setScalar(c.fs * 1.4); c.state.p.push(x); } },
     attack(ta, dt, c) {
@@ -1595,7 +1595,7 @@ const KAIJU = {
   }),
   // 8 ── wing gust + eye lasers: a giant moth blasts the snooze button into orbit
   kHexmoth: kaiju({
-    name: 'Hexmoth', rarity: 'epic', color: '#ff2bd6', light: 0xff2bd6, foe: 'clock', hitBy: 4.6, size: .42, kx: .33,
+    name: 'Hexmoth', rarity: 'epic', color: '#ff2bd6', light: 0xff2bd6, foe: 'clock', hitBy: 4.6, size: .34, kx: .33,
     title: 'SNOOZE: DELETED', sub: 'HEXMOTH NEVER HITS SNOOZE', lines: ['Hexmoth just vaporized the snooze button.', 'No snooze. You are awake and walking.'],
     rig() {
       const R = { root: new THREE.Group(), eyes: [], arms: [], legs: [], tail: [], heads: [], jaws: [], mouths: [], wings: [] };
@@ -1633,7 +1633,7 @@ const KAIJU = {
   }),
   // 9 ── claw snip: a giant crab scuttles over, snips the post and crushes the sign
   kKlawdron: kaiju({
-    name: 'Klawdron', rarity: 'legendary', color: '#ffc23d', light: 0xff6a4d, foe: 'sign', size: .34, hitBy: 4.8, face: 0, sink: true,
+    name: 'Klawdron', rarity: 'legendary', color: '#ffc23d', light: 0xff6a4d, foe: 'sign', size: .27, hitBy: 4.8, face: 0, sink: true,
     title: 'GIVE UP: SNIPPED', sub: 'KLAWDRON CUTS IT DOWN', lines: ['Klawdron just snipped give up in half.', 'Give up? Not on Klawdron\'s watch.'],
     rig(dir) {
       const R = { root: new THREE.Group(), eyes: [], arms: [], legs: [], tail: [], heads: [], jaws: [], mouths: [], claws: [] };
@@ -1671,8 +1671,8 @@ const KAIJU = {
   }),
   // 10 ── MYTHIC: a three-headed titan fires three beams into the comfort zone and ground-pounds it flat
   kOmegon: kaiju({
-    name: 'Omegon', rarity: 'mythic', color: '#ff6a4d', light: 0xffc23d, foe: 'dome', size: .78, dur: 7.4, hitBy: 5.2, kx: .37,
-    title: 'COMFORT ZONE: OBLITERATED', sub: 'OMEGON · THE THREE-HEADED TITAN', lines: ['Omegon just obliterated your comfort zone. Growth starts now.', 'The comfort zone is gone. Welcome to the arena.'],
+    name: 'Omegon', rarity: 'mythic', color: '#ff6a4d', light: 0xffc23d, foe: 'dome', size: .5, dur: 7.4, hitBy: 5.2, kx: .37,
+    title: 'NO COMFORT ZONE', sub: 'OMEGON · THE THREE-HEADED TITAN OBLITERATES IT', lines: ['Omegon just obliterated your comfort zone. Growth starts now.', 'The comfort zone is gone. Welcome to the arena.'],
     rig: () => biped({ skin: 0x2a1a3a, belly: 0x6b3a5a, acc: 0xffc23d, accEm: 0x4a2a00, eye: 0xff6a4d, cracks: 0xffc23d, spikes: 10, spikeSize: 1.2, horns: 4, headSize: .78, snout: 1.1, bw: 2.4, bh: 2.6, leg: 1.2, armL: 2.4, arm: .55, heads: [[-1.15, -.2, -.1], [0, .35, 0], [1.15, -.2, -.1]] }),
     setup(c) { c.state.b = [0, 1, 2].map(() => beam(c.scene, 0xffc23d, .26)); },
     attack(ta, dt, c) {
