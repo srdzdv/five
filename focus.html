@@ -92,7 +92,14 @@
   .pom { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--line); position: relative; }
   .pom.done { background: var(--focus); border-color: var(--focus); }
   .pom.done::after { content: ''; position: absolute; left: 8px; top: 5px; width: 6px; height: 10px; border: solid #14130f; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .pom.now { border-color: var(--focus); background: conic-gradient(var(--focus) var(--p), transparent 0); }
+  /* in progress: an outline that draws around the empty circle, with a pulsing dot; never filled or checked */
+  .pom.now { border-color: transparent; }
+  .pom.now svg { position: absolute; inset: -1.5px; width: 26px; height: 26px; transform: rotate(-90deg); }
+  .pom.now .arc { stroke: var(--focus); transition: stroke-dashoffset 1s linear; }
+  .pom.now .track-c { stroke: var(--line); }
+  .pom.now::after { content: ''; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--focus); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .pom.now::after { animation: none; } }
 
   details { width: 100%; max-width: 560px; padding: 0 20px 24px; color: var(--dim); font-size: 14px; }
   summary { cursor: pointer; list-style: none; text-align: center; font-size: 13px; }
@@ -168,7 +175,7 @@
     <label for="sFocus">Focus (minutes)</label><input type="number" id="sFocus" min="5" max="90" step="1">
     <label for="sRest">Rest (minutes)</label><input type="number" id="sRest" min="1" max="30" step="1">
     <label for="sRestMode">During rest</label>
-    <select id="sRestMode"><option value="stop">Stop the belt</option><option value="stroll">Slow stroll (1.0 mph)</option></select>
+    <select id="sRestMode"><option value="crawl">Crawl at 0.6 mph (keeps the treadmill awake)</option><option value="stroll">Slow stroll (1.0 mph)</option><option value="halt">Stop the belt (the treadmill may sleep)</option></select>
     <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
     <label for="sSound">Sounds</label><input type="checkbox" id="sSound">
     <div class="keys"><span>↵ start / next</span><span>Space pause</span><span>↑ ↓ speed</span><span>N skip</span><span>Esc end and stop belt</span></div>
@@ -178,9 +185,11 @@
 <script>
 'use strict';
 // ------------------------------------------------------------ settings and today's log
-const KMH = 1.609344, MIN_MPH = 0.6, MAX_MPH = 3.0, STROLL_MPH = 1.0;
-const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'stop', warn: true, sound: true };
+const KMH = 1.609344, MIN_MPH = 0.6, MAX_MPH = 3.0, STROLL_MPH = 1.0, CRAWL_MPH = 0.6;
+const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'crawl', warn: true, sound: true };
 const S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('five-focus-settings') || '{}'));
+// The treadmill drops Bluetooth ~20 s after a full stop and sleeps, so the old 'stop' default becomes a crawl
+if (S.restMode === 'stop') S.restMode = 'crawl';
 const saveSettings = () => localStorage.setItem('five-focus-settings', JSON.stringify(S));
 const dayKey = () => new Date().toLocaleDateString('en-CA');
 const LOG = JSON.parse(localStorage.getItem('five-focus-log') || '{}');
@@ -286,6 +295,8 @@ function telemetry(r) {
   const now = Date.now();
   if (live.mph > .3) { live.stillSince = 0; live.movingSince ||= now; } else { live.movingSince = 0; live.stillSince ||= now; }
   const d = today(), dt = live.lastT ? Math.min(3, (now - live.lastT) / 1000) : 0; live.lastT = now;
+  const offBelt = T.phase === 'rest' && S.restMode === 'crawl';
+  if (offBelt) { live.lastDist = r.distM ?? live.lastDist; return; }
   if (live.mph > .3) {
     const k = kcalPerMin(live.mph) * dt / 60; d.walkS += dt; d.kcal += k;
     if (BLOCK) { BLOCK.walkS += dt; BLOCK.kcal += k; BLOCK.activeKcal += activePerMin(live.mph) * dt / 60; BLOCK.maxMph = Math.max(BLOCK.maxMph, live.mph); }
@@ -330,7 +341,9 @@ class Treadmill {
       await this.write([0x00]);
       live.controllable = true;
     } catch (e) { console.warn('No FTMS control: the page will tell you what speed to set', e); }
+    live.connected = true; $('warn').textContent = '';
     setConn('on', this.device.name || 'Treadmill');
+    onReconnected();
     render();
   }
   write(bytes) {
@@ -351,11 +364,26 @@ class Treadmill {
   setSpeed(mph) { const v = Math.round(mph * KMH * 100); this.lastSpeed = v; this.tries = 0; return this.write([0x02, v & 255, (v >> 8) & 255]); }
   start() { return this.write([0x07]); }
   stop() { this.lastSpeed = null; return this.write([0x08, 0x01]); }
+  // The treadmill sleeps after it has been stopped for a while and stops answering until it is woken.
+  // Keep trying for as long as the page is open: every 2 s for a minute, then every 5 s.
   async onDisconnect() {
-    setConn('wait', 'Reconnecting…'); live.mph = 0;
-    for (let i = 0; i < 30; i++) { await sleep(2000); try { this.q = Promise.resolve(); await this.open(); return; } catch { } }
-    setConn('', 'Disconnected');
+    if (this.reconnecting) return; this.reconnecting = true;
+    live.connected = false; live.controllable = false; live.mph = 0; live.stillSince ||= Date.now();
+    setConn('wait', 'Reconnecting…'); render();
+    for (let i = 0; ; i++) {
+      await sleep(i < 30 ? 2000 : 5000);
+      if (this.device.gatt.connected) break;
+      if (i === 5) $('warn').textContent = 'The treadmill went to sleep. Press a button on it (or its remote) to wake it: this page reconnects by itself.';
+      try { this.q = Promise.resolve(); await Promise.race([this.open(), sleep(10000).then(() => { throw new Error('timeout'); })]); break; } catch { }
+    }
+    this.reconnecting = false;
   }
+}
+
+// back online: a focus that was waiting for the treadmill starts (with the 10 s heads-up)
+function onReconnected() {
+  if (T.waitBelt) { T.waitBelt = false; startFocus(10); }
+  else if (T.waitResume && T.paused) { T.waitResume = false; togglePause(); }
 }
 
 async function connect() {
@@ -366,7 +394,8 @@ async function connect() {
 }
 
 const belt = {
-  canDrive: () => !!(live.source && live.controllable),
+  canDrive: () => !!(live.source && live.connected && live.controllable),
+  lost: () => !!(live.source && !live.connected),   // paired, but the treadmill is asleep or out of range
   moving: () => live.mph > .3,
   async start(mph) {
     if (!belt.canDrive()) return;
@@ -390,7 +419,7 @@ function setPhase(phase, mins) {
 // a short, soft countdown before the belt moves, so you are standing on it
 function beltCountdown(secs, then) {
   clearInterval(T.countdown); T.countSecs = secs;
-  if (!belt.canDrive() || belt.moving()) return then();
+  if (!belt.canDrive() || (belt.moving() && live.mph > S.mph - .3)) return then();
   let n = secs; T.counting = n; render(); SOUND.tick();
   T.countdown = setInterval(() => {
     n--; T.counting = n;
@@ -422,13 +451,19 @@ function startRest() {
   setPhase('rest', S.restMin);
   syncBlock(true);
   SOUND.restStart(); notify('Rest', `${S.restMin} minutes. Step off, stretch, drink some water.`);
-  if (S.restMode === 'stroll') belt.speed(STROLL_MPH); else belt.stop();
+  if (S.restMode === 'halt') belt.stop(); else belt.speed(S.restMode === 'stroll' ? STROLL_MPH : CRAWL_MPH);
   render();
 }
 
 // the next focus starts on its own; if the belt has to start, there are 10 seconds to step on (Space waits instead)
 function endRest() {
-  notify('Focus', belt.canDrive() && !belt.moving() ? 'Belt starts in 10 seconds. Step on.' : 'Back to work.');
+  if (belt.lost()) {
+    // the treadmill fell asleep during the rest: wait for it, then start by itself
+    T.phase = 'ready'; T.waitBelt = true; document.body.dataset.phase = 'ready';
+    SOUND.focusStart(); notify('Rest is over', 'Waiting for the treadmill. Press a button on it to wake it.');
+    return render();
+  }
+  notify('Focus', belt.canDrive() ? 'Belt speeds up in 10 seconds. Step on.' : 'Back to work.');
   startFocus(10);
 }
 
@@ -437,7 +472,11 @@ function togglePause() {
   if (!T.paused) {
     T.paused = true; T.left = Math.max(0, (T.endAt - Date.now()) / 1000);
     if (T.phase === 'focus') belt.stop();
+  } else if (T.phase === 'focus' && belt.lost()) {
+    // paused long enough for the treadmill to fall asleep: resume as soon as it reconnects
+    T.waitResume = !T.waitResume;
   } else if (T.phase === 'focus') {
+    T.waitResume = false;
     beltCountdown(3, () => { T.paused = false; T.hold = false; T.endAt = Date.now() + T.left * 1000; T.since = Date.now(); belt.start(S.mph); render(); });
   } else { T.paused = false; T.endAt = Date.now() + T.left * 1000; }
   render();
@@ -449,7 +488,7 @@ function skip() {
 }
 
 function end() {
-  clearInterval(T.countdown); T.countdown = null; T.counting = 0;
+  clearInterval(T.countdown); T.countdown = null; T.counting = 0; T.waitBelt = T.waitResume = false;
   if (T.phase === 'focus') creditFocus();
   belt.stop(); keepAwake(false); closeBlock();
   setPhase('idle', S.focusMin); render();
@@ -469,7 +508,7 @@ function changeSpeed(d) {
 
 function mainAction() {
   if (T.counting) return;
-  if (T.phase === 'idle' || T.phase === 'ready') startFocus();
+  if (T.phase === 'idle' || T.phase === 'ready') { T.waitBelt = false; startFocus(); }   // Enter while waiting: go now, timer only
   else togglePause();
 }
 
@@ -508,13 +547,17 @@ function render() {
   $('ring').style.strokeDashoffset = String(339.29 * frac);
 
   let note;
-  if (T.counting) note = T.countSecs > 3 ? 'Rest is over. Step on the belt. Space to wait.' : 'Step on and hold the rail.';
+  if (T.counting) note = T.countSecs > 3 ? (belt.moving() ? `Rest is over. Step on: the belt speeds up to ${S.mph} mph. Space to wait.` : 'Rest is over. Step on the belt. Space to wait.') : 'Step on and hold the rail.';
+  else if (p === 'ready' && T.waitBelt) note = 'Waiting for the treadmill to reconnect. Focus starts by itself once it is back.';
   else if (p === 'idle') note = `Walk slowly, work steadily. ${S.focusMin} minutes on, ${S.restMin} off.`;
   else if (p === 'ready') note = 'Step on the belt, then press Enter.';
+  else if (T.paused && T.waitResume) note = 'Resuming as soon as the treadmill reconnects. Press a button on it to wake it.';
   else if (T.paused) note = p === 'focus' ? 'Belt stopped. Press Space to carry on.' : 'Rest paused.';
   else if (T.hold) note = 'The belt stopped, so the clock is holding. Start the belt to carry on.';
   else if (p === 'focus') note = belt.canDrive() ? `Belt steady at ${S.mph} mph. Nothing will change until the rest.` : `Set the belt to ${S.mph} mph. Nothing will change until the rest.`;
-  else note = S.restMode === 'stroll' ? 'Slow stroll. Shoulders down, eyes off the screen.' : 'Step off. Stretch, drink water, look far away.';
+  else note = S.restMode === 'stroll' ? 'Slow stroll. Shoulders down, eyes off the screen.'
+    : S.restMode === 'crawl' ? 'Step off; the belt crawls to keep the treadmill awake. Stretch, drink water, look far away.'
+    : 'Step off. Stretch, drink water, look far away.';
   $('note').textContent = note;
 
   $('mph').textContent = S.mph.toFixed(1);
@@ -529,10 +572,16 @@ function render() {
   renderStats(d);
   // 8 slots a day, another row of 8 once those are full; the one in progress fills like a clock
   const done = d.sessions, inProg = p === 'focus' && !T.counting, slots = Math.max(8, Math.ceil((done + (inProg ? 1 : 0)) / 8) * 8);
-  const pct = inProg ? Math.round((1 - T.left / T.total) * 100) : 0;
-  const grid = Array.from({ length: slots }, (_, i) => i < done ? '<i class="pom done"></i>' : i === done && inProg ? `<i class="pom now" style="--p:${pct}%"></i>` : '<i class="pom"></i>').join('');
-  if ($('pomGrid').dataset.k !== grid) { $('pomGrid').dataset.k = grid; $('pomGrid').innerHTML = grid; }
-  $('pomCount').textContent = `${done} / ${slots}`;
+  // only a finished pomodoro gets filled and checked; the current one is an outline that draws itself around
+  const key = `${done}|${slots}|${inProg}`;
+  if ($('pomGrid').dataset.k !== key) {
+    $('pomGrid').dataset.k = key;
+    $('pomGrid').innerHTML = Array.from({ length: slots }, (_, i) => i < done ? '<i class="pom done" title="Completed"></i>'
+      : i === done && inProg ? '<i class="pom now" title="In progress"><svg viewBox="0 0 26 26"><circle class="track-c" cx="13" cy="13" r="12" fill="none" stroke-width="1.5"/><circle class="arc" id="pomArc" cx="13" cy="13" r="12" fill="none" stroke-width="2" stroke-linecap="round" stroke-dasharray="75.4" stroke-dashoffset="75.4"/></svg></i>'
+      : '<i class="pom"></i>').join('');
+  }
+  if (inProg) $('pomArc').style.strokeDashoffset = String(75.4 * (T.left / T.total));
+  $('pomCount').textContent = `${done} done` + (inProg ? ` · #${done + 1} in progress` : '');
 
   document.title = running || p === 'ready' ? `${p === 'ready' ? 'Rest over' : fmt(T.left) + ' · ' + (p === 'focus' ? 'Focus' : 'Rest')}${T.paused ? ' (paused)' : ''}` : 'Focus Walk — FIVE.';
 }

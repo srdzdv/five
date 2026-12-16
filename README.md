@@ -59,7 +59,8 @@ This builds `~/Desktop/FIVE.app`. The launcher expects the project at `~/Researc
 Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a slow, steady speed while you type and read, then a 5-minute rest.
 
 - The belt holds one speed for the whole focus block (1.6 mph by default; ↑/↓ change it by 0.1). No sprints, no voice, no animations.
-- When focus ends, a soft chime plays and the belt stops (or drops to a 1.0 mph stroll, in Settings). A quieter chime comes 1 minute before, so you can finish your thought.
+- When focus ends, a soft chime plays and the belt drops to a 0.6 mph crawl while you step off. The treadmill turns off Bluetooth and sleeps about 20 seconds after a full stop, so crawling keeps it connected for the next focus. Settings also offers a 1.0 mph stroll, or a full stop.
+- If the treadmill does fall asleep, the page keeps reconnecting (press any button on the treadmill to wake it). A focus that was due starts by itself once it's back, after a 10-second heads-up. A quieter chime comes 1 minute before, so you can finish your thought.
 - When the rest ends, the next focus starts by itself. If the belt was stopped, you get a 10-second countdown to step on (Space waits instead, then ↵ when you're ready). Otherwise the belt never starts without a 3-second countdown.
 - A grid of 8 pomodoros per day fills in as you go (the one in progress fills like a clock); a second row appears after 8.
 - If you stop the belt with the remote, the focus clock holds until it moves again.
