@@ -58,7 +58,7 @@ This builds `~/Desktop/FIVE.app`. The launcher expects the project at `~/Researc
 
 Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a slow, steady speed while you type and read, then a 5-minute rest.
 
-- The belt holds one speed for the whole focus block (1.6 mph by default; ↑/↓ change it by 0.1). No sprints, no voice, no animations.
+- The belt holds one speed for the whole focus block (1.6 mph by default; ←/→ or ↓/↑ change it by 0.1). No sprints, no voice, no animations.
 - When focus ends, a soft chime plays and the belt drops to a 0.6 mph crawl while you step off. The treadmill turns off Bluetooth and sleeps about 20 seconds after a full stop, so crawling keeps it connected for the next focus. Settings also offers a 1.0 mph stroll, or a full stop.
 - If the treadmill does fall asleep, the page keeps reconnecting (press any button on the treadmill to wake it). A focus that was due starts by itself once it's back, after a 10-second heads-up. A quieter chime comes 1 minute before, so you can finish your thought.
 - When the rest ends, the next focus starts by itself. If the belt was stopped, you get a 10-second countdown to step on (Space waits instead, then ↵ when you're ready). Otherwise the belt never starts without a 3-second countdown.
@@ -67,7 +67,7 @@ Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a
 - The tab title shows the time left, and a desktop notification appears at each change if the window isn't in front.
 - Under the timer: today's distance, walking time, calories and current mile lap, plus a mini track (one lap = one mile) and the daily-goal bar. Calories use the body profile from the arena's Settings.
 - **Focus walks count in the arena.** Each focus block (focus plus the rest after it) is saved to the workout history in MySQL, updated every minute while you walk. If the server is down, blocks wait in the browser and are saved later. A day's walks add up: arena workouts and focus blocks together count toward the distance and calorie goals, and so toward the streak. Focus blocks give no XP.
-- Keys: ↵ start, Space pause (stops the belt), N skip, Esc end.
+- Keys: ↵ start, Space pause (stops the belt), N skip, Esc end. During a pomodoro, ↵ and Esc ask before stopping anything: E ends, P pauses, any other key keeps going.
 
 ## Keyboard shortcuts
 

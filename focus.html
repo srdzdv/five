@@ -112,6 +112,13 @@
   .keys { grid-column: 1 / -1; color: var(--faint); font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
   .keys span { white-space: nowrap; margin-right: 12px; }
   .warn { color: var(--hold); font-size: 13px; text-align: center; margin-top: 10px; }
+  .confirm { position: fixed; inset: 0; background: rgba(10, 10, 8, .6); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .confirm[hidden] { display: none; }
+  .confirm .box { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; width: min(380px, 90vw); }
+  .confirm h3 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
+  .confirm p { margin: 0 0 16px; color: var(--dim); font-size: 14px; }
+  .confirm .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .btn.danger { border-color: #7a3b2e; color: #f0a48f; }
 </style>
 </head>
 <body data-phase="idle">
@@ -169,6 +176,18 @@
   <div class="warn" id="warn"></div>
 </main>
 
+<div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="box">
+    <h3 id="cfTitle">Stop this pomodoro?</h3>
+    <p id="cfText"></p>
+    <div class="row">
+      <button class="btn danger" id="cfEnd">End session<kbd>E</kbd></button>
+      <button class="btn" id="cfPause">Pause<kbd>P</kbd></button>
+      <button class="btn primary" id="cfKeep">Keep going<kbd>any key</kbd></button>
+    </div>
+  </div>
+</div>
+
 <details>
   <summary>Settings</summary>
   <div class="settings">
@@ -178,7 +197,7 @@
     <select id="sRestMode"><option value="crawl">Crawl at 0.6 mph (keeps the treadmill awake)</option><option value="stroll">Slow stroll (1.0 mph)</option><option value="halt">Stop the belt (the treadmill may sleep)</option></select>
     <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
     <label for="sSound">Sounds</label><input type="checkbox" id="sSound">
-    <div class="keys"><span>↵ start / next</span><span>Space pause</span><span>↑ ↓ speed</span><span>N skip</span><span>Esc end and stop belt</span></div>
+    <div class="keys"><span>↵ start (asks before stopping)</span><span>Space pause</span><span>← ↓ slower · → ↑ faster</span><span>N skip</span><span>Esc end (asks first)</span></div>
   </div>
 </details>
 
@@ -617,7 +636,7 @@ $('back').onclick = e => { if (T.phase !== 'idle' || belt.moving()) { e.preventD
 $('conn').onclick = () => { if (!live.source) connect(); };
 $('main').onclick = mainAction;
 $('skip').onclick = skip;
-$('end').onclick = end;
+$('end').onclick = () => CF.open();
 $('slower').onclick = () => changeSpeed(-.1);
 $('faster').onclick = () => changeSpeed(.1);
 
@@ -632,15 +651,47 @@ bind('sRestMode', 'restMode');
 bind('sWarn', 'warn');
 bind('sSound', 'sound');
 
+// Enter and Esc never interrupt a running pomodoro on their own: they ask first.
+// In the dialog only E (end) and P (pause) act; any other key, Enter included, keeps going.
+const CF = {
+  open() {
+    if (!(T.phase === 'focus' || T.phase === 'rest' || T.counting || T.waitBelt)) return end();
+    const focus = T.phase === 'focus' && !T.counting;
+    $('cfTitle').textContent = focus ? 'Stop this pomodoro?' : 'End the session?';
+    $('cfText').textContent = focus
+      ? `${fmt(T.left)} left. Pausing stops the belt and keeps your place. Ending stops the belt and closes the session; the minutes so far still count.`
+      : 'Ending stops the belt and closes the session.';
+    $('cfPause').hidden = !(T.phase === 'focus' || T.phase === 'rest') || T.paused || !!T.counting;
+    $('confirm').hidden = false; $('cfKeep').focus();
+    clearTimeout(CF.timer); CF.timer = setTimeout(() => CF.close(), 15000);
+  },
+  close() { clearTimeout(CF.timer); $('confirm').hidden = true; },
+  get isOpen() { return !$('confirm').hidden; },
+};
+$('cfKeep').onclick = () => CF.close();
+$('cfPause').onclick = () => { CF.close(); if (!T.paused) togglePause(); };
+$('cfEnd').onclick = () => { CF.close(); end(); };
+$('confirm').onclick = e => { if (e.target.id === 'confirm') CF.close(); };
+
 document.addEventListener('keydown', e => {
+  if (CF.isOpen) {
+    e.preventDefault();
+    const k = e.key.toLowerCase();
+    if (k === 'e') $('cfEnd').click(); else if (k === 'p' && !$('cfPause').hidden) $('cfPause').click(); else CF.close();
+    return;
+  }
   if (e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key;
-  if (k === 'Enter') { e.preventDefault(); mainAction(); }
+  if (k === 'Enter') {
+    e.preventDefault();
+    if ((T.phase === 'focus' || T.phase === 'rest') && !T.paused && !T.counting) CF.open();   // would interrupt: ask
+    else mainAction();   // start, resume, or start now while waiting
+  }
   else if (k === ' ') { e.preventDefault(); if (T.counting) cancelCountdown(); else if (T.phase === 'focus' || T.phase === 'rest') togglePause(); }
-  else if (k === 'ArrowUp') { e.preventDefault(); changeSpeed(.1); }
-  else if (k === 'ArrowDown') { e.preventDefault(); changeSpeed(-.1); }
+  else if (k === 'ArrowUp' || k === 'ArrowRight') { e.preventDefault(); changeSpeed(.1); }
+  else if (k === 'ArrowDown' || k === 'ArrowLeft') { e.preventDefault(); changeSpeed(-.1); }
   else if (k === 'n' || k === 'N') skip();
-  else if (k === 'Escape') end();
+  else if (k === 'Escape') CF.open();
 });
 
 setInterval(tick, 250);
