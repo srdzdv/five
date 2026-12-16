@@ -54,6 +54,19 @@ In the app, click **CONNECT TREADMILL** and pick your treadmill from Chrome's de
 
 This builds `~/Desktop/FIVE.app`. The launcher expects the project at `~/Research/five-arena`; set `FIVE_DIR` to use another location.
 
+## Focus Walk (pomodoro)
+
+Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a slow, steady speed while you type and read, then a 5-minute rest.
+
+- The belt holds one speed for the whole focus block (1.6 mph by default; ↑/↓ change it by 0.1). No sprints, no voice, no animations.
+- When focus ends, a soft chime plays and the belt stops (or drops to a 1.0 mph stroll, in Settings). A quieter chime comes 1 minute before, so you can finish your thought.
+- After the rest it waits for you to step on and press ↵, unless you turn on auto-start. The belt never starts without a 3-second countdown.
+- If you stop the belt with the remote, the focus clock holds until it moves again.
+- The tab title shows the time left, and a desktop notification appears at each change if the window isn't in front.
+- Under the timer: today's distance, walking time, calories and current mile lap, plus a mini track (one lap = one mile) and the daily-goal bar. Calories use the body profile from the arena's Settings.
+- **Focus walks count in the arena.** Each focus block (focus plus the rest after it) is saved to the workout history in MySQL, updated every minute while you walk. If the server is down, blocks wait in the browser and are saved later. A day's walks add up: arena workouts and focus blocks together count toward the distance and calorie goals, and so toward the streak. Focus blocks give no XP.
+- Keys: ↵ start, Space pause (stops the belt), N skip, Esc end.
+
 ## Keyboard shortcuts
 
 | Key | Action |

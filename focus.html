@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Focus Walk — FIVE.</title>
+<style>
+  :root {
+    --bg: #15140f; --panel: #1d1c17; --line: #2e2c25; --text: #ece6da; --dim: #9a9384; --faint: #5f5a4f;
+    --focus: #8fbf9f; --rest: #9db4d6; --hold: #d9b26f; --accent: var(--focus);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+    display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  body[data-phase="rest"], body[data-phase="ready"] { --accent: var(--rest); }
+  body.hold { --accent: var(--hold); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  header {
+    width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 20px 0;
+  }
+  .brand { font-weight: 650; letter-spacing: .02em; }
+  .brand span { color: var(--dim); font-weight: 450; }
+  .back { color: inherit; text-decoration: none; } .back:hover { color: var(--focus); }
+  .pill {
+    border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 5px 12px;
+    font-size: 13px; color: var(--dim); display: inline-flex; align-items: center; gap: 7px;
+  }
+  .pill:hover { border-color: var(--faint); color: var(--text); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .pill.on .dot { background: var(--focus); }
+  .pill.wait .dot { background: var(--hold); }
+
+  main { flex: 1; width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; padding: 12px 20px 20px; }
+  .ring-wrap { position: relative; width: min(260px, 66vw); aspect-ratio: 1; margin: 18px 0 8px; }
+  .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-bg { stroke: var(--line); }
+  .ring-fg { stroke: var(--accent); transition: stroke-dashoffset .9s linear, stroke .6s; }
+  .ring-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .time { font-size: clamp(46px, 15vw, 68px); font-weight: 300; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .phase { font-size: 13px; text-transform: uppercase; letter-spacing: .16em; color: var(--accent); margin-top: 2px; transition: color .6s; }
+  .note { min-height: 22px; color: var(--dim); font-size: 14px; text-align: center; margin-bottom: 14px; }
+  body[data-phase="rest"] .ring-wrap { animation: breathe 8s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.015); opacity: .92; } }
+  @media (prefers-reduced-motion: reduce) { body[data-phase="rest"] .ring-wrap { animation: none; } .ring-fg { transition: none; } }
+
+  .speed { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+  .speed button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; line-height: 1; }
+  .speed button:hover { border-color: var(--faint); }
+  .speed .val { min-width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+  .speed .val b { font-size: 22px; font-weight: 500; }
+  .speed .val small { color: var(--dim); }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  .btn { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 18px; }
+  .btn:hover { border-color: var(--faint); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: #14130f; font-weight: 600; min-width: 140px; transition: background .6s; }
+  .btn[hidden] { display: none; }
+  kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--faint); margin-left: 6px; }
+  .btn.primary kbd { color: rgba(20, 19, 15, .55); }
+
+  .stats { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 26px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+  .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); white-space: nowrap; }
+  .tile .v { font-size: 22px; font-weight: 400; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
+  .tile .v small { font-size: 12px; color: var(--dim); margin-left: 2px; }
+  .tile .s { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 480px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .track { width: 100%; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; }
+  .track svg { width: 100%; height: auto; display: block; }
+  .lane { stroke: #26251f; } .lane-edge { stroke: var(--line); }
+  .lap { stroke: var(--focus); transition: stroke-dashoffset 1s linear; }
+  .runner { fill: var(--text); } .runner-glow { fill: var(--focus); opacity: .25; }
+  .tick { fill: var(--faint); } .finish { stroke: var(--dim); }
+  .track text { fill: var(--dim); font: 11px -apple-system, sans-serif; letter-spacing: .1em; }
+  .track text.big { fill: var(--text); font-size: 20px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .goal { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .goal .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+  .goal .bar i { display: block; height: 100%; width: 0; background: var(--focus); transition: width 1s; }
+  @media (prefers-reduced-motion: reduce) { .lap, .goal .bar i { transition: none; } }
+  .today { margin-top: 18px; display: flex; gap: 22px; color: var(--dim); font-size: 13px; flex-wrap: wrap; justify-content: center; }
+  .today b { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .tomatoes { display: flex; gap: 6px; margin-top: 12px; min-height: 8px; }
+  .tomatoes i { width: 8px; height: 8px; border-radius: 50%; background: var(--focus); opacity: .8; }
+
+  details { width: 100%; max-width: 560px; padding: 0 20px 24px; color: var(--dim); font-size: 14px; }
+  summary { cursor: pointer; list-style: none; text-align: center; font-size: 13px; }
+  summary::-webkit-details-marker { display: none; }
+  summary:hover { color: var(--text); }
+  .settings { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; background: var(--panel); }
+  .settings input[type="number"] { width: 70px; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; text-align: right; }
+  .settings select { background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 5px 8px; font: inherit; }
+  .settings input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--focus); }
+  .keys { grid-column: 1 / -1; color: var(--faint); font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .keys span { white-space: nowrap; margin-right: 12px; }
+  .warn { color: var(--hold); font-size: 13px; text-align: center; margin-top: 10px; }
+</style>
+</head>
+<body data-phase="idle">
+<header>
+  <div class="brand"><a class="back" id="back" href="/" title="Back to the arena">FIVE.</a> <span>Focus Walk</span></div>
+  <button class="pill" id="conn" title="Connect the treadmill over Bluetooth"><i class="dot"></i><span id="connText">Connect treadmill</span></button>
+</header>
+
+<main>
+  <div class="ring-wrap">
+    <svg viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="ring-bg" cx="60" cy="60" r="54" fill="none" stroke-width="3"/>
+      <circle class="ring-fg" id="ring" cx="60" cy="60" r="54" fill="none" stroke-width="3" stroke-linecap="round" stroke-dasharray="339.29" stroke-dashoffset="0"/>
+    </svg>
+    <div class="ring-center">
+      <div class="time" id="time">25:00</div>
+      <div class="phase" id="phase">Ready</div>
+    </div>
+  </div>
+  <div class="note" id="note">Walk slowly, work steadily. 25 minutes on, 5 off.</div>
+
+  <div class="speed" id="speedBox">
+    <button id="slower" aria-label="Slower">−</button>
+    <div class="val"><b id="mph">1.6</b> <small>mph</small></div>
+    <button id="faster" aria-label="Faster">+</button>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="main">Start focus<kbd>↵</kbd></button>
+    <button class="btn" id="skip" hidden>Skip<kbd>N</kbd></button>
+    <button class="btn" id="end" hidden>End<kbd>Esc</kbd></button>
+  </div>
+
+  <div class="stats">
+    <div class="tile"><div class="k">Distance</div><div class="v"><span id="stDist">0.00</span><small>mi</small></div><div class="s" id="stDistS">today</div></div>
+    <div class="tile"><div class="k">Walking</div><div class="v" id="stTime">0:00</div><div class="s" id="stTimeS">avg -- mph</div></div>
+    <div class="tile"><div class="k">Calories</div><div class="v"><span id="stKcal">0</span><small>kcal</small></div><div class="s" id="stKcalS">today</div></div>
+    <div class="tile"><div class="k" id="stLapK">Mile 1</div><div class="v" id="stLap">0:00</div><div class="s" id="stLapS">lap time</div></div>
+  </div>
+  <div class="track">
+    <svg viewBox="0 0 340 124" aria-label="Progress around a one-mile track">
+      <path class="lane-edge" d="M170,110 H262 A48,48 0 0 0 262,14 H78 A48,48 0 0 0 78,110 Z" fill="none" stroke-width="16"/>
+      <path class="lane" d="M170,110 H262 A48,48 0 0 0 262,14 H78 A48,48 0 0 0 78,110 Z" fill="none" stroke-width="14"/>
+      <path class="lap" id="lap" d="M170,110 H262 A48,48 0 0 0 262,14 H78 A48,48 0 0 0 78,110 Z" fill="none" stroke-width="3" stroke-linecap="round"/>
+      <line class="finish" x1="170" y1="102" x2="170" y2="118" stroke-width="2"/>
+      <g id="ticks"></g>
+      <text x="170" y="52" text-anchor="middle" id="trkMile">MILE 1</text>
+      <text x="170" y="76" text-anchor="middle" class="big" id="trkFrac">0.00 / 1 mi</text>
+      <circle class="runner-glow" id="runGlow" r="9"/><circle class="runner" id="runner" r="4.5"/>
+    </svg>
+    <div class="goal"><span>Daily goal</span><div class="bar"><i id="goalBar"></i></div><span id="goalText">0.00 / 5.00 mi</span></div>
+  </div>
+  <div class="today" id="today"></div>
+  <div class="tomatoes" id="tomatoes"></div>
+  <div class="warn" id="warn"></div>
+</main>
+
+<details>
+  <summary>Settings</summary>
+  <div class="settings">
+    <label for="sFocus">Focus (minutes)</label><input type="number" id="sFocus" min="5" max="90" step="1">
+    <label for="sRest">Rest (minutes)</label><input type="number" id="sRest" min="1" max="30" step="1">
+    <label for="sRestMode">During rest</label>
+    <select id="sRestMode"><option value="stop">Stop the belt</option><option value="stroll">Slow stroll (1.0 mph)</option></select>
+    <label for="sAuto">Start the next focus automatically</label><input type="checkbox" id="sAuto">
+    <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
+    <label for="sSound">Sounds</label><input type="checkbox" id="sSound">
+    <div class="keys"><span>↵ start / next</span><span>Space pause</span><span>↑ ↓ speed</span><span>N skip</span><span>Esc end and stop belt</span></div>
+  </div>
+</details>
+
+<script>
+'use strict';
+// ------------------------------------------------------------ settings and today's log
+const KMH = 1.609344, MIN_MPH = 0.6, MAX_MPH = 3.0, STROLL_MPH = 1.0;
+const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'stop', autoNext: false, warn: true, sound: true };
+const S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('five-focus-settings') || '{}'));
+const saveSettings = () => localStorage.setItem('five-focus-settings', JSON.stringify(S));
+const dayKey = () => new Date().toLocaleDateString('en-CA');
+const LOG = JSON.parse(localStorage.getItem('five-focus-log') || '{}');
+// body profile and daily goal come from the arena's settings (same browser), so calories match the arena
+const ARENA = (() => { try { return JSON.parse(localStorage.getItem('five.arena.v1') || '{}').settings || {}; } catch { return {}; } })();
+const BODY = Object.assign({ sex: 'male', age: 35, heightIn: 68, weightLb: 170, goalMi: 5, kcalGoal: 500 }, ARENA);
+const MILE = 1609.344;
+// ACSM walking equation (level) for the moving cost + Mifflin-St Jeor BMR for the resting part, as in the arena
+const kg = () => BODY.weightLb * .45359237;
+const activePerMin = mph => .1 * mph * 26.8224 * kg() * .005;
+function kcalPerMin(mph) {
+  const bmr = 10 * kg() + 6.25 * BODY.heightIn * 2.54 - 5 * BODY.age + (BODY.sex === 'female' ? -161 : 5);
+  return bmr / 1440 + activePerMin(mph);
+}
+
+// ------------------------------------------------------------ arena history: each focus block is saved as a workout,
+// so Focus Walk miles and calories count toward the arena's daily goals and streak.
+// A block runs from one focus start to the next (rest strolls included). It is re-sent while it grows.
+let BLOCK = JSON.parse(localStorage.getItem('five-focus-block') || 'null');
+const PENDING_KEY = 'five-focus-pending';
+const saveBlock = () => localStorage.setItem('five-focus-block', JSON.stringify(BLOCK));
+function blockRecord(b) {
+  return { day: b.day, startedAt: b.startedAt, distanceM: Math.round(b.distM), kcal: Math.round(b.kcal), activeKcal: Math.round(b.activeKcal), activeS: Math.round(b.walkS),
+    pausedS: 0, sprints: 0, maxMph: Math.round(b.maxMph * 10) / 10, xp: 0, goalTimeS: null, goalHit: false, kcalHit: false, mileTimes: [],
+    details: { source: 'focus', goalMi: +BODY.goalMi, kcalGoal: BODY.kcalGoal }, replace: true };
+}
+async function pushBlocks(extra, keepalive) {
+  const q = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
+  if (extra && extra.distM >= 10) q[extra.startedAt] = blockRecord(extra);
+  for (const [k, rec] of Object.entries(q)) {
+    try {
+      const r = await fetch('/api/workouts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec), keepalive });
+      if (!r.ok) throw 0; delete q[k];
+    } catch { break; }   // server down: keep it queued and try again on the next save
+  }
+  localStorage.setItem(PENDING_KEY, JSON.stringify(q));
+  return Object.keys(q).length === 0;
+}
+function openBlock() {
+  closeBlock();
+  BLOCK = { startedAt: Date.now(), day: dayKey(), distM: 0, kcal: 0, activeKcal: 0, walkS: 0, maxMph: 0, sentAt: 0 }; saveBlock();
+}
+function closeBlock() { if (!BLOCK) return; pushBlocks(BLOCK); BLOCK = null; saveBlock(); }
+function syncBlock(force) {
+  if (!BLOCK || (!force && Date.now() - BLOCK.sentAt < 60000)) return;
+  BLOCK.sentAt = Date.now(); saveBlock();
+  pushBlocks(BLOCK).then(ok => { $('warn').textContent = ok ? '' : 'Arena server not reachable: walks are kept here and saved when it is back.'; });
+}
+addEventListener('pagehide', () => { if (BLOCK) { saveBlock(); pushBlocks(BLOCK, true); } });
+const today = () => (LOG[dayKey()] = Object.assign({ sessions: 0, focusS: 0, distM: 0, walkS: 0, kcal: 0, mileAt: 0, laps: [] }, LOG[dayKey()]));
+const saveLog = () => localStorage.setItem('five-focus-log', JSON.stringify(LOG));
+const $ = id => document.getElementById(id);
+const r1 = v => Math.round(v * 10) / 10;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ------------------------------------------------------------ sound: soft bells, no voice
+let ac = null;
+function audio() { if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); return ac; }
+function bell(freq, at = 0, vol = .16, len = 2.4) {
+  if (!S.sound) return;
+  const c = audio(), t = c.currentTime + at;
+  for (const [mult, v] of [[1, 1], [2.01, .35], [3.02, .12]]) {
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = freq * mult;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .015); g.gain.exponentialRampToValueAtTime(.0001, t + len / mult);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + len);
+  }
+}
+const SOUND = {
+  restStart: () => { bell(784, 0); bell(659, .45); bell(523, .9); },
+  focusStart: () => { bell(523, 0); bell(659, .35); },
+  warn: () => bell(587, 0, .09),
+  tick: () => bell(880, 0, .05, .5),
+};
+
+function notify(title, body) {
+  if (document.hasFocus() || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification(title, { body, silent: true }); } catch { }
+}
+
+// keep the screen awake while a session runs
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch { }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && T.phase !== 'idle') keepAwake(true); });
+
+// ------------------------------------------------------------ treadmill (Bluetooth FTMS)
+const live = { source: null, controllable: false, mph: 0, lastDist: null, lastT: 0, lastSave: 0, movingSince: 0, stillSince: 0 };
+function parseTreadmill(dv) {
+  const f = dv.getUint16(0, true); let i = 2; const r = {};
+  if (!(f & 1)) { r.kmh = dv.getUint16(i, true) / 100; i += 2; }
+  if (f & 2) i += 2;
+  if (f & 4) { r.distM = dv.getUint8(i) | (dv.getUint8(i + 1) << 8) | (dv.getUint8(i + 2) << 16); i += 3; }
+  return r;
+}
+function telemetry(r) {
+  live.mph = r.kmh / KMH;
+  const now = Date.now();
+  if (live.mph > .3) { live.stillSince = 0; live.movingSince ||= now; } else { live.movingSince = 0; live.stillSince ||= now; }
+  const d = today(), dt = live.lastT ? Math.min(3, (now - live.lastT) / 1000) : 0; live.lastT = now;
+  if (live.mph > .3) {
+    const k = kcalPerMin(live.mph) * dt / 60; d.walkS += dt; d.kcal += k;
+    if (BLOCK) { BLOCK.walkS += dt; BLOCK.kcal += k; BLOCK.activeKcal += activePerMin(live.mph) * dt / 60; BLOCK.maxMph = Math.max(BLOCK.maxMph, live.mph); }
+  }
+  if (r.distM != null) {
+    if (live.lastDist != null) {
+      const step = r.distM - live.lastDist;
+      if (step > 0 && step < 50) {
+        d.distM += step; if (BLOCK) BLOCK.distM += step;
+        // a new mile: record the lap (walking time only, rests don't count)
+        while (d.distM >= (d.laps.length + 1) * MILE) { d.laps.push(Math.round(d.walkS - d.mileAt)); d.mileAt = d.walkS; }
+      }
+    }
+    live.lastDist = r.distM;   // the treadmill's own counter resets when the belt restarts; that step is ignored
+  }
+  if (now - live.lastSave > 5000) { live.lastSave = now; saveLog(); if (BLOCK) saveBlock(); }
+  syncBlock();
+}
+function setConn(state, text) { $('conn').className = 'pill ' + state; $('connText').textContent = text; }
+
+class Treadmill {
+  constructor() { this.q = Promise.resolve(); this.cp = null; this.device = null; this.lastSpeed = null; this.tries = 0; }
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [0x1826] }, { namePrefix: 'URTM' }, { namePrefix: 'UREVO' }, { namePrefix: 'Urevo' }],
+      optionalServices: [0x1826, 0x180a] });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    await this.open();
+  }
+  async open() {
+    setConn('wait', 'Connecting…');
+    const server = await this.device.gatt.connect();
+    const svc = await server.getPrimaryService(0x1826);
+    const td = await svc.getCharacteristic(0x2acd);
+    td.addEventListener('characteristicvaluechanged', e => { const r = parseTreadmill(e.target.value); if (r.kmh != null) telemetry(r); });
+    await td.startNotifications();
+    live.controllable = false; live.lastDist = null; live.lastT = 0;
+    try {
+      this.cp = await svc.getCharacteristic(0x2ad9);
+      this.cp.addEventListener('characteristicvaluechanged', e => this.onCP(e.target.value));
+      await this.cp.startNotifications();
+      await this.write([0x00]);
+      live.controllable = true;
+    } catch (e) { console.warn('No FTMS control: the page will tell you what speed to set', e); }
+    setConn('on', this.device.name || 'Treadmill');
+    render();
+  }
+  write(bytes) {
+    if (!this.cp) return Promise.resolve();
+    this.q = this.q.then(() => this.cp.writeValueWithResponse(new Uint8Array(bytes))).catch(e => console.warn('control write failed', e));
+    return this.q;
+  }
+  onCP(dv) {
+    if (dv.getUint8(0) !== 0x80) return; const op = dv.getUint8(1), res = dv.getUint8(2);
+    if (op === 0x00) live.controllable = res === 1;
+    else if (res === 0x05) this.write([0x00]);   // control lost: ask again
+    if (op === 0x02 && res !== 1 && this.lastSpeed != null && this.tries < 8) {
+      // rejected, usually because the treadmill is still in its own start countdown: retry
+      this.tries++; const v = this.lastSpeed;
+      setTimeout(() => { if (this.lastSpeed === v) this.write([0x02, v & 255, (v >> 8) & 255]); }, 1000);
+    }
+  }
+  setSpeed(mph) { const v = Math.round(mph * KMH * 100); this.lastSpeed = v; this.tries = 0; return this.write([0x02, v & 255, (v >> 8) & 255]); }
+  start() { return this.write([0x07]); }
+  stop() { this.lastSpeed = null; return this.write([0x08, 0x01]); }
+  async onDisconnect() {
+    setConn('wait', 'Reconnecting…'); live.mph = 0;
+    for (let i = 0; i < 30; i++) { await sleep(2000); try { this.q = Promise.resolve(); await this.open(); return; } catch { } }
+    setConn('', 'Disconnected');
+  }
+}
+
+async function connect() {
+  if (!navigator.bluetooth) { $('warn').textContent = 'Web Bluetooth needs Google Chrome. The timer still works without a treadmill.'; return; }
+  const t = new Treadmill();
+  try { await t.connect(); live.source = t; }
+  catch (e) { if (e.name !== 'NotFoundError') { setConn('', 'Connect treadmill'); $('warn').textContent = 'Could not connect: ' + e.message; } }
+}
+
+const belt = {
+  canDrive: () => !!(live.source && live.controllable),
+  moving: () => live.mph > .3,
+  async start(mph) {
+    if (!belt.canDrive()) return;
+    if (!belt.moving()) { await live.source.start(); await sleep(800); }
+    live.source.setSpeed(mph);
+  },
+  speed(mph) { if (belt.canDrive() && belt.moving()) live.source.setSpeed(mph); },
+  stop() { if (belt.canDrive()) live.source.stop(); },
+};
+
+// ------------------------------------------------------------ timer
+// phase: idle → (countdown) → focus → rest → ready → focus …
+const T = { phase: 'idle', paused: false, hold: false, endAt: 0, left: S.focusMin * 60, total: S.focusMin * 60, warned: false, countdown: null, lastTick: 0 };
+
+function setPhase(phase, mins) {
+  T.phase = phase; T.paused = false; T.hold = false; T.warned = false;
+  T.total = T.left = Math.round(mins * 60); T.endAt = Date.now() + T.left * 1000; T.since = Date.now();
+  document.body.dataset.phase = phase;
+}
+
+// a short, soft countdown before the belt moves, so you are standing on it
+function beltCountdown(secs, then) {
+  clearInterval(T.countdown);
+  if (!belt.canDrive() || belt.moving()) return then();
+  let n = secs; T.counting = n; render(); SOUND.tick();
+  T.countdown = setInterval(() => {
+    n--; T.counting = n;
+    if (n <= 0) { clearInterval(T.countdown); T.countdown = null; T.counting = 0; then(); }
+    else SOUND.tick();
+    render();
+  }, 1000);
+}
+
+function cancelCountdown() { clearInterval(T.countdown); T.countdown = null; T.counting = 0; render(); }
+
+function startFocus() {
+  audio();
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+  beltCountdown(3, () => {
+    setPhase('focus', S.focusMin); openBlock();
+    SOUND.focusStart(); keepAwake(true);
+    belt.start(S.mph);
+    render();
+  });
+}
+
+function startRest() {
+  const d = today(); d.sessions++; saveLog();
+  setPhase('rest', S.restMin);
+  syncBlock(true);
+  SOUND.restStart(); notify('Rest', `${S.restMin} minutes. Step off, stretch, drink some water.`);
+  if (S.restMode === 'stroll') belt.speed(STROLL_MPH); else belt.stop();
+  render();
+}
+
+function endRest() {
+  if (belt.moving() || S.autoNext) {
+    // belt still turning (stroll) or auto mode: go straight on, with the soft countdown if it has to start
+    notify('Focus', 'Back to work.');
+    startFocus();
+  } else {
+    T.phase = 'ready'; document.body.dataset.phase = 'ready';
+    SOUND.focusStart(); notify('Rest is over', 'Step on and press Enter when you are ready.');
+    render();
+  }
+}
+
+function togglePause() {
+  if (T.phase !== 'focus' && T.phase !== 'rest') return;
+  if (!T.paused) {
+    T.paused = true; T.left = Math.max(0, (T.endAt - Date.now()) / 1000);
+    if (T.phase === 'focus') belt.stop();
+  } else if (T.phase === 'focus') {
+    beltCountdown(3, () => { T.paused = false; T.hold = false; T.endAt = Date.now() + T.left * 1000; T.since = Date.now(); belt.start(S.mph); render(); });
+  } else { T.paused = false; T.endAt = Date.now() + T.left * 1000; }
+  render();
+}
+
+function skip() {
+  if (T.phase === 'focus') { creditFocus(); startRest(); }
+  else if (T.phase === 'rest') endRest();
+}
+
+function end() {
+  clearInterval(T.countdown); T.countdown = null; T.counting = 0;
+  if (T.phase === 'focus') creditFocus();
+  belt.stop(); keepAwake(false); closeBlock();
+  setPhase('idle', S.focusMin); render();
+}
+
+// count the focus seconds actually spent so far in this phase
+function creditFocus() {
+  const left = T.paused || T.hold ? T.left : Math.max(0, (T.endAt - Date.now()) / 1000);
+  today().focusS += Math.max(0, Math.round(T.total - left)); saveLog();
+}
+
+function changeSpeed(d) {
+  S.mph = r1(clamp(S.mph + d, MIN_MPH, MAX_MPH)); saveSettings();
+  if (T.phase === 'focus' && !T.paused) belt.speed(S.mph);
+  render();
+}
+
+function mainAction() {
+  if (T.counting) return;
+  if (T.phase === 'idle' || T.phase === 'ready') startFocus();
+  else togglePause();
+}
+
+function tick() {
+  const now = Date.now();
+  if ((T.phase === 'focus' || T.phase === 'rest') && !T.paused && !T.counting) {
+    // during focus, if the belt was stopped from the remote, hold the clock until it moves again
+    if (T.phase === 'focus' && belt.canDrive()) {
+      const stopped = live.stillSince && now - live.stillSince > 4000 && now - T.since > 10000;
+      if (stopped && !T.hold) { T.hold = true; T.left = Math.max(0, (T.endAt - now) / 1000); }
+      else if (!stopped && T.hold && belt.moving()) { T.hold = false; T.endAt = now + T.left * 1000; live.source.setSpeed(S.mph); }
+    }
+    if (!T.hold) {
+      T.left = Math.max(0, (T.endAt - now) / 1000);
+      const s = Math.ceil(T.left);
+      if (T.phase === 'focus' && S.warn && !T.warned && s <= 60 && T.total > 120) { T.warned = true; SOUND.warn(); }
+      if (s !== T.lastTick && s <= 3 && s > 0 && T.phase === 'focus') SOUND.tick();
+      T.lastTick = s;
+      if (T.left <= 0) { if (T.phase === 'focus') { creditFocus(); startRest(); } else endRest(); }
+    }
+  }
+  render();
+}
+
+// ------------------------------------------------------------ view
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function render() {
+  const p = T.phase, running = p === 'focus' || p === 'rest';
+  document.body.classList.toggle('hold', !!(T.paused || T.hold));
+  const left = p === 'idle' ? S.focusMin * 60 : p === 'ready' ? 0 : T.left;
+  $('time').textContent = T.counting ? String(T.counting) : fmt(left);
+  const label = T.counting ? 'Belt starting' : p === 'idle' ? 'Ready' : p === 'ready' ? 'Rest over'
+    : T.paused ? 'Paused' : T.hold ? 'Belt stopped' : p === 'focus' ? `Focus · ${today().sessions + 1}` : 'Rest';
+  $('phase').textContent = label;
+  const frac = running ? 1 - T.left / T.total : p === 'ready' ? 1 : 0;
+  $('ring').style.strokeDashoffset = String(339.29 * frac);
+
+  let note;
+  if (T.counting) note = 'Step on and hold the rail.';
+  else if (p === 'idle') note = `Walk slowly, work steadily. ${S.focusMin} minutes on, ${S.restMin} off.`;
+  else if (p === 'ready') note = 'Step on the belt, then press Enter.';
+  else if (T.paused) note = p === 'focus' ? 'Belt stopped. Press Space to carry on.' : 'Rest paused.';
+  else if (T.hold) note = 'The belt stopped, so the clock is holding. Start the belt to carry on.';
+  else if (p === 'focus') note = belt.canDrive() ? `Belt steady at ${S.mph} mph. Nothing will change until the rest.` : `Set the belt to ${S.mph} mph. Nothing will change until the rest.`;
+  else note = S.restMode === 'stroll' ? 'Slow stroll. Shoulders down, eyes off the screen.' : 'Step off. Stretch, drink water, look far away.';
+  $('note').textContent = note;
+
+  $('mph').textContent = S.mph.toFixed(1);
+  $('main').innerHTML = (T.counting ? 'Starting…' : p === 'idle' ? 'Start focus' : p === 'ready' ? 'Start focus' : T.paused ? 'Resume' : 'Pause')
+    + `<kbd>${p === 'idle' || p === 'ready' ? '↵' : 'Space'}</kbd>`;
+  $('skip').hidden = !running;
+  $('skip').firstChild.textContent = p === 'focus' ? 'Rest now' : 'Skip rest';
+  $('end').hidden = p === 'idle';
+
+  const d = today();
+  $('today').innerHTML = `<span>Today <b>${d.sessions}</b> ${d.sessions === 1 ? 'session' : 'sessions'}</span>`
+    + `<span><b>${Math.round(d.focusS / 60)}</b> min focused</span>`;
+  renderStats(d);
+  $('tomatoes').innerHTML = '<i></i>'.repeat(Math.min(d.sessions, 16));
+
+  document.title = running || p === 'ready' ? `${p === 'ready' ? 'Rest over' : fmt(T.left) + ' · ' + (p === 'focus' ? 'Focus' : 'Rest')}${T.paused ? ' (paused)' : ''}` : 'Focus Walk — FIVE.';
+}
+
+const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const lapPath = $('lap'), LAP_LEN = lapPath.getTotalLength();
+lapPath.style.strokeDasharray = LAP_LEN;
+$('ticks').innerHTML = [.25, .5, .75].map(f => { const p = lapPath.getPointAtLength(f * LAP_LEN); return `<circle class="tick" cx="${p.x}" cy="${p.y}" r="1.6"/>`; }).join('');
+function renderStats(d) {
+  const mi = d.distM / MILE, n = d.laps.length, inMile = mi - n, lapS = d.walkS - d.mileAt;
+  $('stDist').textContent = mi.toFixed(2);
+  $('stDistS').textContent = `of ${(+BODY.goalMi).toFixed(1)} mi goal`;
+  $('stTime').textContent = clock(d.walkS);
+  $('stTimeS').textContent = d.walkS > 30 ? `avg ${(mi / (d.walkS / 3600)).toFixed(1)} mph` : (live.mph > .3 ? `now ${live.mph.toFixed(1)} mph` : 'belt time today');
+  $('stKcal').textContent = Math.round(d.kcal);
+  $('stKcalS').textContent = `of ${BODY.kcalGoal} kcal goal`;
+  $('stLapK').textContent = `Mile ${n + 1}`;
+  $('stLap').textContent = clock(lapS);
+  const proj = live.mph > .3 ? lapS + (1 - inMile) * 3600 / live.mph : null;
+  $('stLapS').textContent = n ? `last ${clock(d.laps[n - 1])}` + (proj ? ` · proj ${clock(proj)}` : '') : (proj ? `proj ${clock(proj)}` : 'lap time');
+  // mini track: one lap = one mile
+  lapPath.style.strokeDashoffset = LAP_LEN * (1 - inMile);
+  const pt = lapPath.getPointAtLength(inMile * LAP_LEN);
+  for (const id of ['runner', 'runGlow']) { $(id).setAttribute('cx', pt.x); $(id).setAttribute('cy', pt.y); }
+  $('trkMile').textContent = `MILE ${n + 1}` + (n ? ` · ${n} DONE` : '');
+  $('trkFrac').textContent = `${inMile.toFixed(2)} / 1 mi`;
+  $('goalBar').style.width = Math.min(100, mi / BODY.goalMi * 100) + '%';
+  $('goalText').textContent = `${mi.toFixed(2)} / ${(+BODY.goalMi).toFixed(2)} mi`;
+}
+
+// ------------------------------------------------------------ wiring
+$('back').onclick = e => { if (T.phase !== 'idle' || belt.moving()) { e.preventDefault(); $('warn').textContent = 'End the session (Esc) before going back to the arena.'; } };
+$('conn').onclick = () => { if (!live.source) connect(); };
+$('main').onclick = mainAction;
+$('skip').onclick = skip;
+$('end').onclick = end;
+$('slower').onclick = () => changeSpeed(-.1);
+$('faster').onclick = () => changeSpeed(.1);
+
+const bind = (id, key, parse = v => v) => {
+  const el = $(id), isBox = el.type === 'checkbox';
+  if (isBox) el.checked = S[key]; else el.value = S[key];
+  el.onchange = () => { S[key] = isBox ? el.checked : parse(el.value); saveSettings(); if (T.phase === 'idle') setPhase('idle', S.focusMin); render(); };
+};
+bind('sFocus', 'focusMin', v => clamp(Math.round(+v) || 25, 5, 90));
+bind('sRest', 'restMin', v => clamp(Math.round(+v) || 5, 1, 30));
+bind('sRestMode', 'restMode');
+bind('sAuto', 'autoNext');
+bind('sWarn', 'warn');
+bind('sSound', 'sound');
+
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  if (k === 'Enter') { e.preventDefault(); mainAction(); }
+  else if (k === ' ') { e.preventDefault(); if (T.counting) cancelCountdown(); else if (T.phase === 'focus' || T.phase === 'rest') togglePause(); }
+  else if (k === 'ArrowUp') { e.preventDefault(); changeSpeed(.1); }
+  else if (k === 'ArrowDown') { e.preventDefault(); changeSpeed(-.1); }
+  else if (k === 'n' || k === 'N') skip();
+  else if (k === 'Escape') end();
+});
+
+setInterval(tick, 250);
+// a block left open by a closed tab or crash: save what it has, and start fresh
+if (BLOCK) closeBlock(); else pushBlocks();
+render();
+</script>
+</body>
+</html>

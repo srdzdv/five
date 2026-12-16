@@ -98,6 +98,11 @@ async function addWorkout(w, conn = pool) {
     [num(w.startedAt), w.day, Math.round(num(w.distanceM)), Math.round(num(w.kcal)), Math.round(num(w.activeKcal)), Math.round(num(w.activeS)),
      Math.round(num(w.pausedS)), Math.round(num(w.sprints)), Math.min(99.9, num(w.maxMph)), Math.round(num(w.xp)),
      w.goalTimeS == null ? null : Math.round(num(w.goalTimeS)), w.goalHit ? 1 : 0, w.kcalHit ? 1 : 0, j(w.mileTimes || []), j(w.details || null)]);
+  if (w.replace && res.affectedRows === 0) {
+    // Focus Walk re-sends its open block as it grows: update the copy saved earlier
+    await conn.query('UPDATE workouts SET distance_m = ?, kcal = ?, active_kcal = ?, active_s = ?, max_mph = ?, details = ? WHERE started_at = FROM_UNIXTIME(? / 1000)',
+      [Math.round(num(w.distanceM)), Math.round(num(w.kcal)), Math.round(num(w.activeKcal)), Math.round(num(w.activeS)), Math.min(99.9, num(w.maxMph)), j(w.details || null), num(w.startedAt)]);
+  }
   return res.affectedRows === 1;
 }
 
@@ -143,6 +148,10 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/api/')) return send(res, 404, { error: 'not found' });
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       const html = await fs.readFile(path.join(DIR, 'index.html'));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(html);
+    }
+    if (req.method === 'GET' && (url.pathname === '/focus' || url.pathname === '/focus.html')) {
+      const html = await fs.readFile(path.join(DIR, 'focus.html'));
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(html);
     }
     // static scripts: hype.js and the Three.js build (allow-listed names only)

@@ -40,7 +40,7 @@ tell application "Google Chrome"
     set i to 0
     repeat with t in tabs of w
       set i to i + 1
-      if URL of t starts with "$URL" then
+      if URL of t starts with "$URL" and URL of t does not contain "/focus" then
         set URL of t to "$URL/?launch=1"
         set active tab index of w to i
         set index of w to 1

@@ -443,6 +443,7 @@ aside.right::-webkit-scrollbar{display:none}
     </div>
     <button class="hbtn" id="btnTrophy">TROPHIES <span id="bCount"></span></button>
     <button class="hbtn" id="btnSettings">SETTINGS</button>
+    <button class="hbtn" id="btnFocus" title="25 min walking + work, 5 min rest (opens Focus Walk)">POMODORO</button>
     <button class="hbtn" id="btnDemo">DEMO</button>
     <button class="hbtn primary" id="btnConnect">CONNECT TREADMILL</button>
   </header>
@@ -1075,6 +1076,9 @@ function dayStats() {
   const days = {}, add = (day, dm, k, g) => { const x = days[day] || (days[day] = { d: 0, k: 0, g: false }); x.d += dm; x.k += k || 0; x.g = x.g || !!g; };
   for (const h of P.history) add(h.day, h.distanceM, h.kcal, h.goalHit != null ? h.goalHit : h.distanceM >= 5 * M - 1);
   if (W) add(W.day, W.distanceM, W.kcal, W.goalHit);
+  // several walks in one day (arena workouts and Focus Walk blocks) count together toward the distance goal
+  const goalM = P.settings.goalMi * M - 1;
+  for (const x of Object.values(days)) if (x.d >= goalM) x.g = true;
   return days;
 }
 // 'full' = both goals, 'half' = one goal, 'some' = walked, '' = nothing
@@ -2497,6 +2501,11 @@ $('#btnConnect').onclick = () => connectBle();
 $('#tapConnect').onclick = () => connectBle();
 addEventListener('keydown', e => { if (e.key === 'Escape') $('#tapConnect').classList.remove('show'); });
 $('#btnDemo').onclick = startDemo;
+// Focus Walk (pomodoro) is its own page; leaving drops the treadmill link, so only go while the belt is stopped
+$('#btnFocus').onclick = () => {
+  if (live.moving) { toast('STOP THE BELT FIRST', 'Then open the pomodoro.'); return; }
+  location.href = '/focus';
+};
 $('#btnTrophy').onclick = openTrophies;
 $('#btnSettings').onclick = openSettings;
 $('#btnStart').onclick = startBelt;
