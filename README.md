@@ -19,6 +19,7 @@ Built for a daily goal of a set distance (2.5–10 mi) plus a calorie target. It
   - **gold** on the Golden Mile;
   - **cosmic** overtime after the goal.
 - **Progress tracking:** XP, levels, badges, daily quests, mile splits, a personal-best ghost pacer, a streak calendar and a 6-month "don't break the chain" view.
+- **Journey map.** Your lifetime miles walk you along the Camino de Santiago, about 537 miles from the French Pyrenees to the Atlantic, with 38 towns and 18 illustrated postcards to collect. The next town is always on screen and in the end-of-workout summary. Focus Walk miles count too; towns reached there are announced the next time you open the arena.
 - **Calories** come from the ACSM walking equations plus a Mifflin-St Jeor BMR. Set your own body profile in Settings.
 
 ## Requirements
@@ -85,6 +86,7 @@ Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a
 | Q | Show a quote |
 | H | Replay a random unlocked hype animation |
 | J | 6-month chain view |
+| C | Journey map |
 | T | Trophies, Hype Dex and history |
 | F | Fullscreen |
 
@@ -102,6 +104,6 @@ Progress is stored in MySQL (profile + workouts). The browser keeps an offline c
 
 ## Safety notes
 
-- You can always stop the belt with **Space** or the STOP button, and with the treadmill's own remote.
+- You can always stop the belt with **Space** (also while a window such as Settings or the map is open) or the STOP button, and with the treadmill's own remote.
 - Animations avoid strobing: full-screen flashes are faint and rate-limited. Animations can be turned off in Settings.
 - Speed changes are announced with a countdown before they happen.
