@@ -64,13 +64,15 @@
   kbd { font: 11px ui-monospace, Menlo, monospace; color: var(--faint); margin-left: 6px; }
   .btn.primary kbd { color: rgba(20, 19, 15, .55); }
 
-  .stats { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 26px; }
+  .stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 26px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
   .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); white-space: nowrap; }
   .tile .v { font-size: 22px; font-weight: 400; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
   .tile .v small { font-size: 12px; color: var(--dim); margin-left: 2px; }
   .tile .s { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 480px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  #stProjK { letter-spacing: .06em; }
+  #stProjS { color: var(--dim); }
+  @media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
   .track { width: 100%; margin-top: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; }
   .track svg { width: 100%; height: auto; display: block; }
   .lane { stroke: #26251f; } .lane-edge { stroke: var(--line); }
@@ -79,6 +81,7 @@
   .tick { fill: var(--faint); } .finish { stroke: var(--dim); }
   .track text { fill: var(--dim); font: 11px -apple-system, sans-serif; letter-spacing: .1em; }
   .track text.big { fill: var(--text); font-size: 20px; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .track text.eta { letter-spacing: 0; font-variant-numeric: tabular-nums; }
   .goal { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
   .goal .bar { flex: 1; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
   .goal .bar i { display: block; height: 100%; width: 0; background: var(--focus); transition: width 1s; }
@@ -155,9 +158,11 @@
   <div class="poms"><div class="poms-head">Pomodoros today<b id="pomCount">0 / 8</b></div><div class="pomgrid" id="pomGrid"></div></div>
   <div class="stats">
     <div class="tile"><div class="k">Distance</div><div class="v"><span id="stDist">0.00</span><small>mi</small></div><div class="s" id="stDistS">today</div></div>
+    <div class="tile"><div class="k">Steps</div><div class="v" id="stSteps">0</div><div class="s" id="stStepsS">today</div></div>
     <div class="tile"><div class="k">Walking</div><div class="v" id="stTime">0:00</div><div class="s" id="stTimeS">avg -- mph</div></div>
     <div class="tile"><div class="k">Calories</div><div class="v"><span id="stKcal">0</span><small>kcal</small></div><div class="s" id="stKcalS">today</div></div>
     <div class="tile"><div class="k" id="stLapK">Mile 1</div><div class="v" id="stLap">0:00</div><div class="s" id="stLapS">lap time</div></div>
+    <div class="tile"><div class="k" id="stProjK">Mile at 1.6 mph</div><div class="v" id="stProj">--:--</div><div class="s" id="stProjS">per mile</div></div>
   </div>
   <div class="track">
     <svg viewBox="0 0 340 124" aria-label="Progress around a one-mile track">
@@ -166,8 +171,9 @@
       <path class="lap" id="lap" d="M170,110 H262 A48,48 0 0 0 262,14 H78 A48,48 0 0 0 78,110 Z" fill="none" stroke-width="3" stroke-linecap="round"/>
       <line class="finish" x1="170" y1="102" x2="170" y2="118" stroke-width="2"/>
       <g id="ticks"></g>
-      <text x="170" y="52" text-anchor="middle" id="trkMile">MILE 1</text>
-      <text x="170" y="76" text-anchor="middle" class="big" id="trkFrac">0.00 / 1 mi</text>
+      <text x="170" y="46" text-anchor="middle" id="trkMile">MILE 1</text>
+      <text x="170" y="69" text-anchor="middle" class="big" id="trkFrac">0.00 / 1 mi</text>
+      <text x="170" y="88" text-anchor="middle" class="eta" id="trkEta"></text>
       <circle class="runner-glow" id="runGlow" r="9"/><circle class="runner" id="runner" r="4.5"/>
     </svg>
     <div class="goal"><span>Daily goal</span><div class="bar"><i id="goalBar"></i></div><span id="goalText">0.00 / 5.00 mi</span></div>
@@ -193,6 +199,7 @@
   <div class="settings">
     <label for="sFocus">Focus (minutes)</label><input type="number" id="sFocus" min="5" max="90" step="1">
     <label for="sRest">Rest (minutes)</label><input type="number" id="sRest" min="1" max="30" step="1">
+    <label for="sLong">Long rest after every 4 completed (minutes)</label><input type="number" id="sLong" min="1" max="60" step="1">
     <label for="sRestMode">During rest</label>
     <select id="sRestMode"><option value="crawl">Crawl at 0.6 mph (keeps the treadmill awake)</option><option value="stroll">Slow stroll (1.0 mph)</option><option value="halt">Stop the belt (the treadmill may sleep)</option></select>
     <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
@@ -205,7 +212,7 @@
 'use strict';
 // ------------------------------------------------------------ settings and today's log
 const KMH = 1.609344, MIN_MPH = 0.6, MAX_MPH = 3.0, STROLL_MPH = 1.0, CRAWL_MPH = 0.6;
-const DEFAULTS = { focusMin: 25, restMin: 5, mph: 1.6, restMode: 'crawl', warn: true, sound: true };
+const DEFAULTS = { focusMin: 25, restMin: 5, longMin: 15, mph: 1.6, restMode: 'crawl', warn: true, sound: true };
 const S = Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem('five-focus-settings') || '{}'));
 // The treadmill drops Bluetooth ~20 s after a full stop and sleeps, so the old 'stop' default becomes a crawl
 if (S.restMode === 'stop') S.restMode = 'crawl';
@@ -218,6 +225,9 @@ const BODY = Object.assign({ sex: 'male', age: 35, heightIn: 68, weightLb: 170, 
 const MILE = 1609.344;
 // ACSM walking equation (level) for the moving cost + Mifflin-St Jeor BMR for the resting part, as in the arena
 const kg = () => BODY.weightLb * .45359237;
+// metres per step from height, same estimate as the arena. The treadmill's Bluetooth packets (flags 0x0484) carry
+// speed, distance, energy and elapsed time, but no steps, so steps come from its distance counter
+const strideM = () => BODY.heightIn * 2.54 * (BODY.sex === 'female' ? .413 : .415) / 100;
 const activePerMin = mph => .1 * mph * 26.8224 * kg() * .005;
 function kcalPerMin(mph) {
   const bmr = 10 * kg() + 6.25 * BODY.heightIn * 2.54 - 5 * BODY.age + (BODY.sex === 'female' ? -161 : 5);
@@ -258,7 +268,11 @@ function syncBlock(force) {
   pushBlocks(BLOCK).then(ok => { $('warn').textContent = ok ? '' : 'Arena server not reachable: walks are kept here and saved when it is back.'; });
 }
 addEventListener('pagehide', () => { if (BLOCK) { saveBlock(); pushBlocks(BLOCK, true); } });
-const today = () => (LOG[dayKey()] = Object.assign({ sessions: 0, focusS: 0, distM: 0, walkS: 0, kcal: 0, mileAt: 0, laps: [] }, LOG[dayKey()]));
+function today() {
+  const d = LOG[dayKey()] = Object.assign({ sessions: 0, focusS: 0, distM: 0, walkS: 0, kcal: 0, mileAt: 0, laps: [] }, LOG[dayKey()]);
+  d.steps ??= d.distM / strideM();   // a day logged before steps were counted on their own
+  return d;
+}
 const saveLog = () => localStorage.setItem('five-focus-log', JSON.stringify(LOG));
 const $ = id => document.getElementById(id);
 const r1 = v => Math.round(v * 10) / 10;
@@ -314,7 +328,7 @@ function telemetry(r) {
   const now = Date.now();
   if (live.mph > .3) { live.stillSince = 0; live.movingSince ||= now; } else { live.movingSince = 0; live.stillSince ||= now; }
   const d = today(), dt = live.lastT ? Math.min(3, (now - live.lastT) / 1000) : 0; live.lastT = now;
-  const offBelt = T.phase === 'rest' && S.restMode === 'crawl';
+  const offBelt = onBreak() && S.restMode === 'crawl';
   if (offBelt) { live.lastDist = r.distM ?? live.lastDist; return; }
   if (live.mph > .3) {
     const k = kcalPerMin(live.mph) * dt / 60; d.walkS += dt; d.kcal += k;
@@ -324,7 +338,8 @@ function telemetry(r) {
     if (live.lastDist != null) {
       const step = r.distM - live.lastDist;
       if (step > 0 && step < 50) {
-        d.distM += step; if (BLOCK) BLOCK.distM += step;
+        d.distM += step; if (!onBreak()) d.steps += step / strideM();   // no steps during breaks, even on a stroll
+        if (BLOCK) BLOCK.distM += step;
         // a new mile: record the lap (walking time only, rests don't count)
         while (d.distM >= (d.laps.length + 1) * MILE) { d.laps.push(Math.round(d.walkS - d.mileAt)); d.mileAt = d.walkS; }
       }
@@ -429,6 +444,10 @@ const belt = {
 // phase: idle → (countdown) → focus → rest → ready → focus …
 const T = { phase: 'idle', paused: false, hold: false, endAt: 0, left: S.focusMin * 60, total: S.focusMin * 60, warned: false, countdown: null, lastTick: 0 };
 
+// a break lasts until the next focus starts, including the wait after the rest timer ends
+const onBreak = () => T.phase === 'rest' || T.phase === 'ready';
+const LONG_EVERY = 4;   // the rest after every 4th completed pomodoro is a long one
+
 function setPhase(phase, mins) {
   T.phase = phase; T.paused = false; T.hold = false; T.warned = false;
   T.total = T.left = Math.round(mins * 60); T.endAt = Date.now() + T.left * 1000; T.since = Date.now();
@@ -465,11 +484,14 @@ function startFocus(countSecs = 3) {
   });
 }
 
-function startRest() {
-  const d = today(); d.sessions++; saveLog();
-  setPhase('rest', S.restMin);
+// only a focus that ran to the end counts as completed; one cut short with "Rest now" gets a normal rest
+function startRest(completed) {
+  const d = today(); if (completed) { d.sessions++; saveLog(); }
+  T.long = completed && d.sessions % LONG_EVERY === 0;
+  const mins = T.long ? S.longMin : S.restMin;
+  setPhase('rest', mins);
   syncBlock(true);
-  SOUND.restStart(); notify('Rest', `${S.restMin} minutes. Step off, stretch, drink some water.`);
+  SOUND.restStart(); notify(T.long ? 'Long rest' : 'Rest', `${mins} minutes. Step off, stretch, drink some water.`);
   if (S.restMode === 'halt') belt.stop(); else belt.speed(S.restMode === 'stroll' ? STROLL_MPH : CRAWL_MPH);
   render();
 }
@@ -502,7 +524,7 @@ function togglePause() {
 }
 
 function skip() {
-  if (T.phase === 'focus') { creditFocus(); startRest(); }
+  if (T.phase === 'focus') { creditFocus(); startRest(false); }
   else if (T.phase === 'rest') endRest();
 }
 
@@ -546,7 +568,7 @@ function tick() {
       if (T.phase === 'focus' && S.warn && !T.warned && s <= 60 && T.total > 120) { T.warned = true; SOUND.warn(); }
       if (s !== T.lastTick && s <= 3 && s > 0 && T.phase === 'focus') SOUND.tick();
       T.lastTick = s;
-      if (T.left <= 0) { if (T.phase === 'focus') { creditFocus(); startRest(); } else endRest(); }
+      if (T.left <= 0) { if (T.phase === 'focus') { creditFocus(); startRest(true); } else endRest(); }
     }
   }
   render();
@@ -560,7 +582,7 @@ function render() {
   const left = p === 'idle' ? S.focusMin * 60 : p === 'ready' ? 0 : T.left;
   $('time').textContent = T.counting ? String(T.counting) : fmt(left);
   const label = T.counting ? 'Belt starting' : p === 'idle' ? 'Ready' : p === 'ready' ? 'Rest over'
-    : T.paused ? 'Paused' : T.hold ? 'Belt stopped' : p === 'focus' ? `Focus · ${today().sessions + 1}` : 'Rest';
+    : T.paused ? 'Paused' : T.hold ? 'Belt stopped' : p === 'focus' ? `Focus · ${today().sessions + 1}` : T.long ? 'Long rest' : 'Rest';
   $('phase').textContent = label;
   const frac = running ? 1 - T.left / T.total : p === 'ready' ? 1 : 0;
   $('ring').style.strokeDashoffset = String(339.29 * frac);
@@ -568,7 +590,7 @@ function render() {
   let note;
   if (T.counting) note = T.countSecs > 3 ? (belt.moving() ? `Rest is over. Step on: the belt speeds up to ${S.mph} mph. Space to wait.` : 'Rest is over. Step on the belt. Space to wait.') : 'Step on and hold the rail.';
   else if (p === 'ready' && T.waitBelt) note = 'Waiting for the treadmill to reconnect. Focus starts by itself once it is back.';
-  else if (p === 'idle') note = `Walk slowly, work steadily. ${S.focusMin} minutes on, ${S.restMin} off.`;
+  else if (p === 'idle') note = `Walk slowly, work steadily. ${S.focusMin} minutes on, ${S.restMin} off, ${S.longMin} off after every ${LONG_EVERY}.`;
   else if (p === 'ready') note = 'Step on the belt, then press Enter.';
   else if (T.paused && T.waitResume) note = 'Resuming as soon as the treadmill reconnects. Press a button on it to wake it.';
   else if (T.paused) note = p === 'focus' ? 'Belt stopped. Press Space to carry on.' : 'Rest paused.';
@@ -619,14 +641,24 @@ function renderStats(d) {
   $('stKcalS').textContent = `of ${BODY.kcalGoal} kcal goal`;
   $('stLapK').textContent = `Mile ${n + 1}`;
   $('stLap').textContent = clock(lapS);
-  const proj = live.mph > .3 ? lapS + (1 - inMile) * 3600 / live.mph : null;
-  $('stLapS').textContent = n ? `last ${clock(d.laps[n - 1])}` + (proj ? ` · proj ${clock(proj)}` : '') : (proj ? `proj ${clock(proj)}` : 'lap time');
+  $('stLapS').textContent = n ? `last ${clock(d.laps[n - 1])}` : 'lap time';
+  // a full mile at the belt's reported speed, or at the set speed while stopped or crawling through a rest
+  // (the set speed is rounded to 0.01 km/h because that is what the treadmill is sent)
+  const crawling = onBreak() && S.restMode === 'crawl', moving = live.mph > .3;
+  const projMph = moving && !crawling ? live.mph : Math.round(S.mph * KMH * 100) / 100 / KMH;
+  $('stProjK').textContent = `Mile at ${projMph.toFixed(1)} mph`;
+  $('stProj').textContent = clock(3600 / projMph);
+  $('stProjS').textContent = `${Math.round(kcalPerMin(projMph) * 60 / projMph)} kcal per mile`;
+  $('stSteps').textContent = Math.round(d.steps).toLocaleString();
+  $('stStepsS').textContent = onBreak() ? 'paused for the break' : moving ? `${Math.round(live.mph * 26.8224 / strideM())} steps/min` : 'today';
   // mini track: one lap = one mile
   lapPath.style.strokeDashoffset = LAP_LEN * (1 - inMile);
   const pt = lapPath.getPointAtLength(inMile * LAP_LEN);
   for (const id of ['runner', 'runGlow']) { $(id).setAttribute('cx', pt.x); $(id).setAttribute('cy', pt.y); }
   $('trkMile').textContent = `MILE ${n + 1}` + (n ? ` · ${n} DONE` : '');
   $('trkFrac').textContent = `${inMile.toFixed(2)} / 1 mi`;
+  // this mile: time walked so far plus the rest of it at the current speed
+  $('trkEta').textContent = `on pace for ${clock(lapS + (1 - inMile) * 3600 / projMph)}`;
   $('goalBar').style.width = Math.min(100, mi / BODY.goalMi * 100) + '%';
   $('goalText').textContent = `${mi.toFixed(2)} / ${(+BODY.goalMi).toFixed(2)} mi`;
 }
@@ -647,6 +679,7 @@ const bind = (id, key, parse = v => v) => {
 };
 bind('sFocus', 'focusMin', v => clamp(Math.round(+v) || 25, 5, 90));
 bind('sRest', 'restMin', v => clamp(Math.round(+v) || 5, 1, 30));
+bind('sLong', 'longMin', v => clamp(Math.round(+v) || 15, 1, 60));
 bind('sRestMode', 'restMode');
 bind('sWarn', 'warn');
 bind('sSound', 'sound');
