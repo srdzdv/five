@@ -2,7 +2,7 @@
 
 A big-screen display that turns a walking-pad workout into a game. It connects to the treadmill over Bluetooth, drives the belt speed, and throws sprints, voice coaching, kaiju and a living stadium track at you so you keep walking.
 
-Built for a daily goal of a set distance (2.5–10 mi) plus a calorie target. It's designed for a large screen (1440×900 and up).
+Built for a daily goal of a set distance (2.5–10 mi) plus a calorie target. It's designed for a large screen, and adapts to laptops, tablet-size windows and narrow windows.
 
 ## What it does
 
