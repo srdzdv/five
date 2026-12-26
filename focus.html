@@ -65,6 +65,11 @@
   .btn.primary kbd { color: rgba(20, 19, 15, .55); }
 
   .stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 26px; }
+  .next { width: 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 26px; }
+  .next + .stats { margin-top: 8px; }
+  .next .tile .v { font-size: 28px; }
+  .next .tile .s { color: var(--dim); white-space: normal; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 9; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
   .tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: var(--dim); white-space: nowrap; }
   .tile .v { font-size: 22px; font-weight: 400; font-variant-numeric: tabular-nums; margin-top: 2px; white-space: nowrap; }
@@ -156,6 +161,10 @@
   </div>
 
   <div class="poms"><div class="poms-head">Pomodoros today<b id="pomCount">0 / 8</b></div><div class="pomgrid" id="pomGrid"></div></div>
+  <div class="next">
+    <div class="tile"><div class="k" id="nxAtK">Mile 1 done at</div><div class="v" id="nxAt">--:--</div><div class="s" id="nxAtS"></div></div>
+    <div class="tile"><div class="k" id="nxLeftK">Time left in mile 1</div><div class="v" id="nxLeft">--:--</div><div class="s" id="nxLeftS"></div></div>
+  </div>
   <div class="stats">
     <div class="tile"><div class="k">Distance</div><div class="v"><span id="stDist">0.00</span><small>mi</small></div><div class="s" id="stDistS">today</div></div>
     <div class="tile"><div class="k">Steps</div><div class="v" id="stSteps">0</div><div class="s" id="stStepsS">today</div></div>
@@ -182,6 +191,8 @@
   <div class="warn" id="warn"></div>
 </main>
 
+<canvas id="fx" hidden aria-hidden="true"></canvas>
+
 <div class="confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle">
   <div class="box">
     <h3 id="cfTitle">Stop this pomodoro?</h3>
@@ -204,7 +215,7 @@
     <select id="sRestMode"><option value="crawl">Crawl at 0.6 mph (keeps the treadmill awake)</option><option value="stroll">Slow stroll (1.0 mph)</option><option value="halt">Stop the belt (the treadmill may sleep)</option></select>
     <label for="sWarn">Chime 1 minute before rest</label><input type="checkbox" id="sWarn">
     <label for="sSound">Sounds</label><input type="checkbox" id="sSound">
-    <div class="keys"><span>↵ start (asks before stopping)</span><span>Space pause</span><span>← ↓ slower · → ↑ faster</span><span>N skip</span><span>Esc end (asks first)</span></div>
+    <div class="keys"><span>↵ start (asks before stopping)</span><span>Space pause</span><span>← ↓ slower · → ↑ faster</span><span>1 2 3 set that mph</span><span>N skip</span><span>Esc end (asks first)</span></div>
   </div>
 </details>
 
@@ -341,7 +352,7 @@ function telemetry(r) {
         d.distM += step; if (!onBreak()) d.steps += step / strideM();   // no steps during breaks, even on a stroll
         if (BLOCK) BLOCK.distM += step;
         // a new mile: record the lap (walking time only, rests don't count)
-        while (d.distM >= (d.laps.length + 1) * MILE) { d.laps.push(Math.round(d.walkS - d.mileAt)); d.mileAt = d.walkS; }
+        while (d.distM >= (d.laps.length + 1) * MILE) { d.laps.push(Math.round(d.walkS - d.mileAt)); d.mileAt = d.walkS; FX.mile(d.laps.length); }
       }
     }
     live.lastDist = r.distM;   // the treadmill's own counter resets when the belt restarts; that step is ignored
@@ -627,6 +638,22 @@ function render() {
   document.title = running || p === 'ready' ? `${p === 'ready' ? 'Rest over' : fmt(T.left) + ' · ' + (p === 'focus' ? 'Focus' : 'Rest')}${T.paused ? ' (paused)' : ''}` : 'Focus Walk — FIVE.';
 }
 
+// Seconds until `miles` more are covered, following the pomodoro schedule: breaks that fall before the end of the mile
+// are included (no distance is counted in them, except on a stroll). Idle, paused or waiting: as if you started now.
+function projectMile(miles, mph) {
+  const restMph = S.restMode === 'stroll' ? STROLL_MPH : 0;
+  let phase = T.phase === 'rest' ? 'rest' : 'focus', left = T.phase === 'focus' || T.phase === 'rest' ? T.left : S.focusMin * 60;
+  let sessions = today().sessions, walk = 0, rest = 0;
+  for (;;) {
+    const v = phase === 'focus' ? mph : restMph, need = v ? miles * 3600 / v : Infinity, secs = Math.min(need, left);
+    if (phase === 'focus') walk += secs; else rest += secs;
+    if (need <= left) return { walk, rest, total: walk + rest };
+    miles -= v * left / 3600;
+    if (phase === 'focus') { phase = 'rest'; left = (++sessions % LONG_EVERY === 0 ? S.longMin : S.restMin) * 60; }
+    else { phase = 'focus'; left = S.focusMin * 60; }
+  }
+}
+
 const clock = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
 const lapPath = $('lap'), LAP_LEN = lapPath.getTotalLength();
 lapPath.style.strokeDasharray = LAP_LEN;
@@ -659,9 +686,85 @@ function renderStats(d) {
   $('trkFrac').textContent = `${inMile.toFixed(2)} / 1 mi`;
   // this mile: time walked so far plus the rest of it at the current speed
   $('trkEta').textContent = `on pace for ${clock(lapS + (1 - inMile) * 3600 / projMph)}`;
+  // when this mile will be done; on a break the belt is slow, so the walking part uses the set speed
+  const nx = projectMile(1 - inMile, onBreak() ? Math.round(S.mph * KMH * 100) / 100 / KMH : projMph);
+  $('nxAtK').textContent = `Mile ${n + 1} done at`;
+  $('nxAt').textContent = new Date(Date.now() + nx.total * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  $('nxAtS').textContent = T.phase === 'idle' ? 'if you start now' : T.paused || T.hold || T.phase === 'ready' ? 'if you resume now' : nx.rest ? 'breaks included' : 'at this speed';
+  $('nxLeftK').textContent = `Time left in mile ${n + 1}`;
+  $('nxLeft').textContent = clock(nx.total);
+  $('nxLeftS').textContent = nx.rest ? `${clock(nx.walk)} walking + ${clock(nx.rest)} break` : `${(1 - inMile).toFixed(2)} mi to go`;
   $('goalBar').style.width = Math.min(100, mi / BODY.goalMi * 100) + '%';
   $('goalText').textContent = `${mi.toFixed(2)} / ${(+BODY.goalMi).toFixed(2)} mi`;
 }
+
+// ------------------------------------------------------------ celebrations: confetti every mile, a big one with fireworks every 5
+const FX = {
+  bits: [], rockets: [], timers: [], raf: 0, last: 0, waiting: 0,
+  COLORS: ['#8fbf9f', '#9db4d6', '#d9b26f', '#f0a48f', '#ece6da', '#c9a0dc', '#ffd866'],
+  color: () => FX.COLORS[Math.floor(Math.random() * FX.COLORS.length)],
+  // a hidden tab draws nothing, so the celebration waits until you look at the page
+  mile(n) {
+    if (document.hidden) { if (!FX.waiting || n % 5 === 0 || FX.waiting % 5) FX.waiting = n; return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    FX.timers.forEach(clearTimeout); FX.timers = [];
+    const later = (ms, f) => FX.timers.push(setTimeout(f, ms));
+    if (n % 5) { FX.cannons(80); return; }
+    for (let i = 0; i < 5; i++) later(i * 1100, () => FX.cannons(130));
+    for (let i = 0; i < 18; i++) later(300 + i * 380, FX.rocket);
+  },
+  // two confetti cannons, one from each bottom corner
+  cannons(count) {
+    const w = innerWidth, h = innerHeight;
+    for (const side of [0, 1]) for (let i = 0; i < count; i++) {
+      const a = (50 + Math.random() * 35) * Math.PI / 180, v = Math.sqrt(h) * (22 + Math.random() * 28);
+      FX.bits.push({ x: side * w, y: h, vx: Math.cos(a) * v * (side ? -1 : 1), vy: -Math.sin(a) * v, g: 620, drag: 1.1, life: 5, max: 5,
+        w: 6 + Math.random() * 6, h: 8 + Math.random() * 8, rot: Math.random() * 6, spin: (Math.random() - .5) * 14, c: FX.color() });
+    }
+    FX.run();
+  },
+  rocket() {
+    const h = innerHeight, rise = h * (.55 + Math.random() * .3);
+    FX.rockets.push({ x: innerWidth * (.12 + Math.random() * .76), y: h, vy: -Math.sqrt(2 * 500 * rise), c: FX.color() });
+    FX.run();
+  },
+  burst(r) {
+    const size = Math.min(innerWidth, innerHeight) * (.45 + Math.random() * .35), c2 = FX.color();
+    for (let i = 0; i < 90; i++) {
+      const a = Math.random() * Math.PI * 2, v = size * (.55 + Math.random() * .45), life = 1.2 + Math.random() * .8;
+      FX.bits.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 90, drag: 1.5, life, max: life, spark: true, c: i % 3 ? r.c : c2 });
+    }
+  },
+  run() { if (!FX.raf) { $('fx').hidden = false; FX.last = performance.now(); FX.raf = requestAnimationFrame(FX.frame); } },
+  frame(now) {
+    const cv = $('fx'), g = cv.getContext('2d'), dpr = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+    const dt = clamp((now - FX.last) / 1000, 0, .05); FX.last = now;
+    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = 'round';
+    FX.rockets = FX.rockets.filter(r => {
+      r.vy += 500 * dt; r.y += r.vy * dt;
+      if (r.vy > -40) { FX.burst(r); return false; }
+      g.strokeStyle = r.c; g.lineWidth = 2.5; g.beginPath(); g.moveTo(r.x, r.y); g.lineTo(r.x, r.y - r.vy * .05); g.stroke();
+      return true;
+    });
+    FX.bits = FX.bits.filter(b => {
+      const k = Math.exp(-b.drag * dt); b.vx *= k; b.vy = b.vy * k + b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+      if (b.life <= 0 || b.y > h + 30) return false;
+      if (b.spark) {
+        g.globalAlpha = Math.min(1, b.life / b.max * 1.5); g.strokeStyle = b.c; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x - b.vx * .05, b.y - b.vy * .05); g.stroke();
+      } else {
+        b.rot += b.spin * dt; g.globalAlpha = Math.min(1, b.life); g.fillStyle = b.c;
+        g.save(); g.translate(b.x, b.y); g.rotate(b.rot); g.scale(1, Math.cos(b.rot * 1.7)); g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); g.restore();
+      }
+      return true;
+    });
+    g.globalAlpha = 1;
+    if (FX.bits.length || FX.rockets.length) FX.raf = requestAnimationFrame(FX.frame);
+    else { FX.raf = 0; g.clearRect(0, 0, w, h); cv.hidden = true; }
+  },
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && FX.waiting) { const n = FX.waiting; FX.waiting = 0; FX.mile(n); } });
 
 // ------------------------------------------------------------ wiring
 $('back').onclick = e => { if (T.phase !== 'idle' || belt.moving()) { e.preventDefault(); $('warn').textContent = 'End the session (Esc) before going back to the arena.'; } };
@@ -723,6 +826,7 @@ document.addEventListener('keydown', e => {
   else if (k === ' ') { e.preventDefault(); if (T.counting) cancelCountdown(); else if (T.phase === 'focus' || T.phase === 'rest') togglePause(); }
   else if (k === 'ArrowUp' || k === 'ArrowRight') { e.preventDefault(); changeSpeed(.1); }
   else if (k === 'ArrowDown' || k === 'ArrowLeft') { e.preventDefault(); changeSpeed(-.1); }
+  else if (k === '1' || k === '2' || k === '3') { e.preventDefault(); changeSpeed(+k - S.mph); }   // straight to 1, 2 or 3 mph
   else if (k === 'n' || k === 'N') skip();
   else if (k === 'Escape') CF.open();
 });
