@@ -827,6 +827,8 @@ document.addEventListener('keydown', e => {
   else if (k === 'ArrowUp' || k === 'ArrowRight') { e.preventDefault(); changeSpeed(.1); }
   else if (k === 'ArrowDown' || k === 'ArrowLeft') { e.preventDefault(); changeSpeed(-.1); }
   else if (k === '1' || k === '2' || k === '3') { e.preventDefault(); changeSpeed(+k - S.mph); }   // straight to 1, 2 or 3 mph
+  else if (k === 'q' || k === 'Q') { e.preventDefault(); changeSpeed(1.5 - S.mph); }   // straight to 1.5 mph
+  else if (k === 'w' || k === 'W') { e.preventDefault(); changeSpeed(2.5 - S.mph); }   // straight to 2.5 mph
   else if (k === 'n' || k === 'N') skip();
   else if (k === 'Escape') CF.open();
 });
