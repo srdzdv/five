@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FIVE. Walks</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05070a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FIVE.">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-180.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #05070a; --panel: #0d1217; --line: #1c232b; --text: #e9eef2; --muted: #95a0ab;
+  --volt: #c6ff2e; --ember: #ff5a1f;
+  --disp: 'Big Shoulders Display', 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--ink); -webkit-text-size-adjust: 100%; }
+body {
+  color: var(--text); font: 16px/1.4 -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+  max-width: 520px; margin: 0 auto; min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top) + 14px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 32px) calc(env(safe-area-inset-left) + 16px);
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--volt); outline-offset: 2px; }
+h2 { font: 700 24px/1 var(--disp); letter-spacing: .01em; }
+[hidden] { display: none !important; }
+
+header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+h1 { font: 900 34px/1 var(--disp); letter-spacing: .03em; color: var(--volt); }
+#refresh { min-height: 44px; padding-left: 16px; color: var(--muted); font-size: 14px; text-align: right; }
+.notice { margin: 8px 0; padding: 12px 14px; background: var(--panel); border-radius: 12px; font-size: 14px; color: var(--muted); }
+
+/* today: one lane per mile of the goal */
+.today { container-type: inline-size; position: relative; margin: 10px 0 28px; }
+.today svg { display: block; width: 100%; height: auto; }
+.lane { fill: none; stroke: var(--line); }
+.lane.run { stroke: var(--volt); stroke-linecap: round; }
+.infield { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.infield b { font: 900 clamp(40px, 15.5cqw, 72px)/.92 var(--disp); }
+.infield span { font-size: clamp(12px, 3.8cqw, 16px); line-height: 1.3; color: var(--muted); }
+
+.range { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--panel); border-radius: 12px; padding: 3px; }
+.range button { min-height: 44px; border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--muted); }
+.range button[aria-pressed="true"] { background: #232c35; color: var(--text); }
+
+.chart { margin-top: 26px; }
+.chart .top { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.chart .fig { font: 900 44px/.95 var(--disp); margin-top: 6px; }
+.chart .fig small { font: 700 22px/1 var(--disp); color: var(--muted); margin-left: 5px; }
+.chart .sub { font-size: 14px; color: var(--muted); text-align: right; line-height: 1.35; }
+.plot { margin-top: 12px; touch-action: pan-y; -webkit-user-select: none; user-select: none; border-radius: 6px; }
+.plot svg { display: block; width: 100%; overflow: visible; }
+.plot text { fill: var(--muted); font: 12px -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.plot .grid { stroke: var(--line); stroke-width: 1; }
+.plot .goal { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.plot .goal-label { fill: var(--text); }
+.plot .bar { transition: opacity .15s; }
+.plot.picking .bar:not(.on) { opacity: .35; }
+
+.history { margin-top: 36px; }
+.history h2 { margin-bottom: 8px; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto 82px 12px; gap: 8px; align-items: center; min-height: 58px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ''; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) translate(-2px, -2px); justify-self: center; transition: transform .15s; }
+details[open] summary::after { transform: rotate(225deg) translate(-2px, -2px); }
+summary .day { font-weight: 600; }
+summary .day small { display: block; font-weight: 400; font-size: 13px; color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.num small { color: var(--muted); font-size: 13px; }
+.sessions { list-style: none; padding: 0 20px 10px 0; }
+.sessions li { display: grid; grid-template-columns: 1fr auto 82px; gap: 8px; padding: 8px 0; font-size: 15px; }
+.sessions span:not(.num) small { display: block; color: var(--muted); font-size: 13px; }
+.empty { color: var(--muted); padding: 16px 0; }
+#older { width: 100%; min-height: 48px; margin-top: 16px; background: var(--panel); border-radius: 12px; font-weight: 600; }
+#older:disabled, #refresh:disabled { opacity: .5; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>FIVE.</h1>
+  <button id="refresh" aria-label="Refresh"></button>
+</header>
+<p class="notice" id="notice" role="status" hidden></p>
+
+<main>
+  <section class="today" aria-label="Today">
+    <svg id="track" viewBox="0 0 358 196" aria-hidden="true"></svg>
+    <div class="infield"><b id="todayMi">0.00</b><span id="todayOf"></span><span id="todayK"></span></div>
+  </section>
+
+  <div class="range" role="group" aria-label="Chart range">
+    <button data-days="7">7 days</button><button data-days="30">30 days</button><button data-days="90">90 days</button>
+  </div>
+  <section class="chart" id="miles"></section>
+  <section class="chart" id="kcal"></section>
+
+  <section class="history">
+    <h2>Sessions</h2>
+    <div id="days"></div>
+    <button id="older" hidden>Show older sessions</button>
+  </section>
+</main>
+
+<script src="/config.js"></script>
+<script>
+'use strict';
+const MILE = 1609.344, PAGE = 300, CHART_DAYS = 90, CACHE = 'five-walks-v1';
+const CFG = window.FIREBASE || {};
+const DEMO = new URLSearchParams(location.search).has('demo');
+const $ = id => document.getElementById(id);
+
+// ------------------------------------------------------------ dates: a session belongs to the day it was walked, saved as YYYY-MM-DD
+const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dateOf = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d); };
+const daysAgo = n => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - n); };
+const fmt = (d, o) => d.toLocaleDateString('en-US', o);
+const clock = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+function dayName(key) {
+  if (key === keyOf(daysAgo(0))) return 'Today';
+  if (key === keyOf(daysAgo(1))) return 'Yesterday';
+  const d = dateOf(key), o = { weekday: 'short', month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== new Date().getFullYear()) o.year = 'numeric';
+  return fmt(d, o);
+}
+const int = v => Math.round(v).toLocaleString('en-US');
+function duration(s) { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
+
+// ------------------------------------------------------------ data
+let sessions = [];      // newest first
+let hasMore = false;    // the database has sessions older than the ones loaded
+let updatedAt = 0;
+
+// Reads one page of sessions, newest first, through Firestore's REST API (no SDK to download on the phone).
+async function fetchPage(before) {
+  const query = { from: [{ collectionId: 'sessions' }], orderBy: [{ field: { fieldPath: 'startedAt' }, direction: 'DESCENDING' }], limit: PAGE };
+  if (before) query.where = { fieldFilter: { field: { fieldPath: 'startedAt' }, op: 'LESS_THAN', value: { timestampValue: new Date(before).toISOString() } } };
+  const host = CFG.host || 'https://firestore.googleapis.com';
+  const url = `${host}/v1/projects/${CFG.projectId}/databases/(default)/documents:runQuery${CFG.apiKey ? `?key=${encodeURIComponent(CFG.apiKey)}` : ''}`;
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ structuredQuery: query }), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`Firebase answered ${r.status}`);
+  const num = v => (v ? Number(v.integerValue ?? v.doubleValue ?? 0) : 0);
+  const list = (await r.json()).filter(x => x.document).map(({ document: { fields: f } }) => ({
+    day: f.day.stringValue, startedAt: Date.parse(f.startedAt.timestampValue), source: f.source?.stringValue || '',
+    distanceM: num(f.distanceM), kcal: num(f.kcal), activeS: num(f.activeS), sprints: num(f.sprints), maxMph: num(f.maxMph),
+    goalMi: num(f.goalMi), kcalGoal: num(f.kcalGoal),
+  }));
+  const more = list.length === PAGE;
+  // a full page can end in the middle of a day: leave that day for the next page, so day totals are never partial
+  const lastDay = more && list.at(-1).day;
+  return { list: more && list[0].day !== lastDay ? list.filter(s => s.day !== lastDay) : list, more };
+}
+
+async function fetchRecent() {
+  const from = keyOf(daysAgo(CHART_DAYS));
+  let all = [], page;
+  do { page = await fetchPage(all.at(-1)?.startedAt); all = all.concat(page.list); } while (page.more && all.at(-1).day >= from);
+  return { all, more: page.more };
+}
+
+function demoSessions() {
+  const out = [];
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let i = 0; i < 130; i++) {
+    const d = daysAgo(i), n = i && rnd() < .15 ? 0 : i ? 1 + Math.floor(rnd() * 4) : 2;
+    for (let k = n - 1; k >= 0; k--) {
+      const arena = rnd() < .2, mi = arena ? 1.5 + rnd() * 2 : .9 + rnd() * .2;
+      out.push({ day: keyOf(d), startedAt: d.getTime() + (9 + k * 2) * 3600e3 + Math.floor(rnd() * 50) * 60e3, source: arena ? 'arena' : 'focus', distanceM: mi * MILE,
+        kcal: mi * (arena ? 95 : 109), activeS: mi / (arena ? 2.9 : 2.4) * 3600, sprints: arena ? Math.floor(rnd() * 9) : 0, maxMph: arena ? 4 : 2.5, goalMi: 5, kcalGoal: 500 });
+    }
+  }
+  return out;
+}
+
+function notice(text) { $('notice').textContent = text; $('notice').hidden = !text; }
+
+let loading = false;
+async function load() {
+  if (loading) return;
+  if (DEMO) { sessions = demoSessions(); updatedAt = Date.now(); notice('Sample data, not real walks.'); return render(); }
+  if (!CFG.projectId) { notice('Not connected to Firebase yet. Add the project ID and API key to web/config.js.'); return render(); }
+  loading = true; $('refresh').disabled = true; $('refresh').textContent = 'Updating…';
+  try {
+    const { all, more } = await fetchRecent();
+    // keep older pages that were already opened, unless the new load covers them
+    const tail = all.length && more ? sessions.filter(s => s.day < all.at(-1).day) : [];
+    if (!tail.length) hasMore = more;
+    sessions = all.concat(tail); updatedAt = Date.now(); notice('');
+    try { localStorage.setItem(CACHE, JSON.stringify({ sessions: all, hasMore: more, updatedAt })); } catch { /* storage full or blocked: the page still works */ }
+  } catch (e) {
+    console.warn(e);
+    notice(navigator.onLine === false ? 'You are offline. Showing the last sessions this phone loaded.' : `Could not load sessions (${e.message}). Tap the time above to try again.`);
+  }
+  loading = false; $('refresh').disabled = false; render();
+}
+
+// ------------------------------------------------------------ view
+let range = Number(localStorage.getItem('five-walks-range')) || 7;
+let picked = null;   // day selected on the charts
+let byDay = new Map();
+
+function svg(tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+function el(tag, cls, ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
+
+function goals() {
+  const s = sessions.find(x => x.goalMi > 0) || {};
+  return { mi: s.goalMi || 5, kcal: s.kcalGoal || 500 };
+}
+
+function render() {
+  byDay = new Map();
+  for (const s of sessions) {
+    if (!byDay.has(s.day)) byDay.set(s.day, { mi: 0, kcal: 0, activeS: 0, list: [] });
+    const d = byDay.get(s.day); d.mi += s.distanceM / MILE; d.kcal += s.kcal; d.activeS += s.activeS; d.list.push(s);
+  }
+  $('refresh').textContent = updatedAt ? `Updated ${keyOf(new Date(updatedAt)) === keyOf(new Date()) ? clock(updatedAt) : fmt(new Date(updatedAt), { month: 'short', day: 'numeric' })}` : 'Refresh';
+  renderToday(); renderCharts(); renderHistory();
+}
+
+function renderToday() {
+  const g = goals(), t = byDay.get(keyOf(new Date())) || { mi: 0, kcal: 0 };
+  $('todayMi').textContent = t.mi.toFixed(2);
+  $('todayOf').textContent = `of ${g.mi} miles today`;
+  $('todayK').textContent = `${int(t.kcal)} calories`;
+  const lanes = Math.ceil(g.mi), step = Math.min(11, 54 / lanes), w = step * .68, box = $('track');
+  box.replaceChildren();
+  for (let i = 0; i < lanes; i++) {   // mile 1 is the outside lane
+    const o = w / 2 + 1 + i * step, W = 358 - 2 * o, H = 196 - 2 * o, r = H / 2;
+    // each lap starts at the top centre and runs clockwise
+    const d = `M179 ${o}H${o + W - r}A${r} ${r} 0 0 1 ${o + W - r} ${o + H}H${o + r}A${r} ${r} 0 0 1 ${o + r} ${o}Z`;
+    const len = Math.min(1, g.mi - i), run = Math.min(len, Math.max(0, t.mi - i));
+    box.append(svg('path', { d, class: 'lane', 'stroke-width': w, pathLength: 100, 'stroke-dasharray': len < 1 ? `${len * 100} 100` : 'none' }));
+    if (run > .005) box.append(svg('path', { d, class: 'lane run', 'stroke-width': w, pathLength: 100, 'stroke-dasharray': run < 1 ? `${run * 100} 200` : 'none' }));
+  }
+}
+
+const CHARTS = {
+  miles: { title: 'Miles per day', unit: 'mi', color: 'var(--volt)', get: d => d.mi, goal: () => goals().mi, show: v => v.toFixed(2), total: v => v.toFixed(1) },
+  kcal: { title: 'Calories per day', unit: 'cal', color: 'var(--ember)', get: d => d.kcal, goal: () => goals().kcal, show: int, total: int },
+};
+for (const id in CHARTS) {
+  const c = CHARTS[id], sec = $(id);
+  c.fig = el('div', 'fig'); c.sub = el('div', 'sub'); c.plot = el('div', 'plot');
+  c.plot.tabIndex = 0; c.plot.setAttribute('role', 'group');
+  sec.append(el('div', 'top', el('div', '', el('h2', '', c.title), c.fig), c.sub), c.plot);
+  // tap or slide along the bars to read one day; tap the same day again to go back to the total
+  const at = e => { const r = c.plot.getBoundingClientRect(), n = c.days.length; return c.days[Math.max(0, Math.min(n - 1, Math.floor((e.clientX - r.left) / (r.width - c.axis) * n)))]; };
+  let was = null;
+  c.plot.addEventListener('pointerdown', e => { was = picked; pick(at(e)); });
+  c.plot.addEventListener('pointermove', e => { const d = at(e); if (d !== picked) { was = null; pick(d); } });
+  c.plot.addEventListener('pointerup', e => { if (was && was === at(e)) pick(null); });
+  c.plot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') pick(null); });
+  c.plot.addEventListener('keydown', e => {
+    const i = c.days.indexOf(picked);
+    if (e.key === 'ArrowLeft') pick(c.days[i < 0 ? c.days.length - 1 : Math.max(0, i - 1)]);
+    else if (e.key === 'ArrowRight') pick(c.days[i < 0 ? 0 : Math.min(c.days.length - 1, i + 1)]);
+    else if (e.key === 'Escape') pick(null); else return;
+    e.preventDefault();
+  });
+}
+
+function pick(day) { picked = day; for (const id in CHARTS) readout(CHARTS[id]); }
+function readout(c) {
+  const walked = c.days.map(k => byDay.get(k)).filter(Boolean), sum = walked.reduce((a, d) => a + c.get(d), 0);
+  const d = picked && byDay.get(picked);
+  c.fig.replaceChildren(picked ? c.show(d ? c.get(d) : 0) : c.total(sum), el('small', '', c.unit));
+  c.sub.replaceChildren(...(picked
+    ? [dayName(picked), el('br'), d ? `${d.list.length} session${d.list.length === 1 ? '' : 's'}` : 'No walk']
+    : !walked.length ? [`No walks in ${c.days.length} days`] : [`${walked.length} of ${c.days.length} days walked`, el('br'), `${c.show(sum / walked.length)} average on those days`]));
+  c.plot.classList.toggle('picking', !!picked);
+  for (const b of c.plot.querySelectorAll('.bar')) b.classList.toggle('on', b.dataset.day === picked);
+  c.plot.setAttribute('aria-label', `${c.title}, last ${c.days.length} days. ${c.fig.textContent}. ${c.sub.textContent}`);
+}
+
+function niceStep(max) { const p = 10 ** Math.floor(Math.log10(max / 2)); return [1, 2, 5, 10].map(m => m * p).find(s => max / s <= 3.5); }
+
+function renderCharts() {
+  for (const b of document.querySelectorAll('.range button')) b.setAttribute('aria-pressed', Number(b.dataset.days) === range);
+  const days = Array.from({ length: range }, (_, i) => keyOf(daysAgo(range - 1 - i)));
+  if (!days.includes(picked)) picked = null;
+  for (const id in CHARTS) { CHARTS[id].days = days; draw(CHARTS[id]); readout(CHARTS[id]); }
+}
+
+function draw(c) {
+  const W = c.plot.clientWidth, H = 168, top = 12, base = H - 24, goal = c.goal(), n = c.days.length;
+  const vals = c.days.map(k => { const d = byDay.get(k); return d ? c.get(d) : 0; });
+  const max = Math.max(goal, ...vals) * 1.05, step = niceStep(max), y = v => base - v / max * (base - top);
+  c.axis = 56;
+  const band = (W - c.axis) / n, bw = Math.min(24, Math.max(2, band - Math.max(1, Math.min(2, band * .3))));
+  const s = svg('svg', { viewBox: `0 0 ${W} ${H}`, height: H, 'aria-hidden': true });
+  for (let v = 0; v <= max; v += step) {
+    s.append(svg('line', { class: 'grid', x1: 0, x2: W - c.axis, y1: y(v), y2: y(v) }));
+    if (v && Math.abs(y(v) - y(goal)) > 14) s.append(svg('text', { x: W, y: y(v) + 4, 'text-anchor': 'end' }, int(v)));
+  }
+  c.days.forEach((k, i) => {
+    const x = i * band + (band - bw) / 2, d = dateOf(k);
+    if (vals[i] > 0) {
+      const h = Math.max(1.5, base - y(vals[i])), r = Math.min(4, bw / 2, h);
+      s.append(svg('path', { class: 'bar', 'data-day': k, fill: c.color, d: `M${x} ${base}v${r - h}q0 ${-r} ${r} ${-r}h${bw - 2 * r}q${r} 0 ${r} ${r}v${h - r}z` }));
+    }
+    const label = n === 7 ? fmt(d, { weekday: 'short' }) : n === 30 ? ((n - 1 - i) % 7 === 0 && fmt(d, { month: 'short', day: 'numeric' })) : d.getDate() === 1 && fmt(d, { month: 'short' });
+    if (label) {
+      const cx = i * band + band / 2;
+      s.append(svg('text', { x: Math.max(n === 30 ? 20 : 12, cx), y: H - 6, 'text-anchor': 'middle' }, label));
+    }
+  });
+  s.append(svg('line', { class: 'goal', x1: 0, x2: W - c.axis, y1: y(goal), y2: y(goal) }));
+  s.append(svg('text', { class: 'goal-label', x: W, y: y(goal) + 4, 'text-anchor': 'end' }, `Goal ${goal.toLocaleString('en-US')}`));
+  c.plot.replaceChildren(s);
+}
+
+const openDays = new Set();
+let shownDays = 14;   // history rows on screen; the button shows more, then loads more
+let firstOpen = true;
+function renderHistory() {
+  const box = $('days');
+  if (firstOpen && byDay.size) { openDays.add(byDay.keys().next().value); firstOpen = false; }
+  const amounts = (mi, kcal) => [el('span', 'num', mi.toFixed(2), el('small', '', ' mi')), el('span', 'num', int(kcal), el('small', '', ' cal'))];
+  box.replaceChildren(...[...byDay].slice(0, shownDays).map(([key, d]) => {
+    const det = el('details'); det.open = openDays.has(key);
+    det.addEventListener('toggle', () => { if (det.open) openDays.add(key); else openDays.delete(key); });
+    det.append(
+      el('summary', '', el('span', 'day', dayName(key), el('small', '', `${d.list.length} session${d.list.length === 1 ? '' : 's'}, ${duration(d.activeS)}`)), ...amounts(d.mi, d.kcal)),
+      el('ul', 'sessions', ...d.list.map(s => el('li', '',
+        el('span', '', clock(s.startedAt), el('small', '', [{ focus: 'Focus', arena: 'Arena' }[s.source] || 'Walk', duration(s.activeS), s.sprints > 0 && `${s.sprints} sprint${s.sprints === 1 ? '' : 's'}`].filter(Boolean).join(', '))),
+        ...amounts(s.distanceM / MILE, s.kcal)))));
+    return det;
+  }));
+  if (!byDay.size) box.append(el('p', 'empty', 'No sessions yet. The next walk you finish will show up here.'));
+  $('older').hidden = !hasMore && byDay.size <= shownDays;
+}
+
+// ------------------------------------------------------------ controls
+document.querySelector('.range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  range = Number(b.dataset.days); picked = null; localStorage.setItem('five-walks-range', range); renderCharts();
+});
+$('refresh').addEventListener('click', load);
+$('older').addEventListener('click', async () => {
+  shownDays += 30;
+  if (byDay.size >= shownDays || !hasMore) return renderHistory();
+  const b = $('older'); b.disabled = true; b.textContent = 'Loading…';
+  try {
+    const last = sessions.at(-1).startedAt, page = await fetchPage(last);
+    sessions = sessions.filter(s => s.startedAt >= last).concat(page.list); hasMore = page.more; render();
+  } catch (e) { notice(`Could not load older sessions (${e.message}).`); }
+  b.disabled = false; b.textContent = 'Show older sessions';
+});
+let width = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== width) { width = innerWidth; renderCharts(); } });
+// coming back to the page (iOS keeps home-screen apps in memory) loads new sessions and rolls over to a new day
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - updatedAt > 60000) load(); });
+
+try {
+  const c = !DEMO && CFG.projectId && JSON.parse(localStorage.getItem(CACHE) || 'null');
+  if (c) { sessions = c.sessions; hasMore = c.hasMore; updatedAt = c.updatedAt; }
+} catch { /* unreadable cache: start empty */ }
+render(); load();
+</script>
+</body>
+</html>

@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import mysql from 'mysql2/promise';
+import { startCloud, syncCloud } from './cloud.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 try { process.loadEnvFile(path.join(DIR, '.env')); } catch { /* env may come from the shell */ }
@@ -55,7 +56,14 @@ const SCHEMA = [
 ];
 
 // columns added after the first release (MySQL has no ADD COLUMN IF NOT EXISTS)
-const MIGRATIONS = [['profile', 'extra', 'ALTER TABLE profile ADD COLUMN extra JSON NULL']];
+const MIGRATIONS = [
+  ['profile', 'extra', 'ALTER TABLE profile ADD COLUMN extra JSON NULL'],
+  // Firebase upload state (see cloud.mjs): cloud_rev < rev means the row still has to be uploaded
+  ['workouts', 'rev', 'ALTER TABLE workouts ADD COLUMN rev INT NOT NULL DEFAULT 1'],
+  ['workouts', 'cloud_rev', 'ALTER TABLE workouts ADD COLUMN cloud_rev INT NOT NULL DEFAULT 0'],
+  ['workouts', 'ended', 'ALTER TABLE workouts ADD COLUMN ended TINYINT(1) NOT NULL DEFAULT 1'],
+  ['workouts', 'touched_at', 'ALTER TABLE workouts ADD COLUMN touched_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP'],
+];
 async function migrate() {
   for (const [table, col, sql] of MIGRATIONS) {
     const [rows] = await pool.query('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [table, col]);
@@ -92,16 +100,17 @@ async function putProfile(p, conn = pool) {
 
 async function addWorkout(w, conn = pool) {
   if (!w || !w.startedAt || !w.day) throw Object.assign(new Error('startedAt and day are required'), { status: 400 });
+  const ended = !w.replace || w.done ? 1 : 0;   // a Focus Walk block is re-sent while it grows; its last copy says done
   const [res] = await conn.query(
-    `INSERT IGNORE INTO workouts (started_at, day, distance_m, kcal, active_kcal, active_s, paused_s, sprints, max_mph, xp, goal_time_s, goal_hit, kcal_hit, mile_times, details)
-     VALUES (FROM_UNIXTIME(? / 1000), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT IGNORE INTO workouts (started_at, day, distance_m, kcal, active_kcal, active_s, paused_s, sprints, max_mph, xp, goal_time_s, goal_hit, kcal_hit, mile_times, details, ended)
+     VALUES (FROM_UNIXTIME(? / 1000), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [num(w.startedAt), w.day, Math.round(num(w.distanceM)), Math.round(num(w.kcal)), Math.round(num(w.activeKcal)), Math.round(num(w.activeS)),
      Math.round(num(w.pausedS)), Math.round(num(w.sprints)), Math.min(99.9, num(w.maxMph)), Math.round(num(w.xp)),
-     w.goalTimeS == null ? null : Math.round(num(w.goalTimeS)), w.goalHit ? 1 : 0, w.kcalHit ? 1 : 0, j(w.mileTimes || []), j(w.details || null)]);
+     w.goalTimeS == null ? null : Math.round(num(w.goalTimeS)), w.goalHit ? 1 : 0, w.kcalHit ? 1 : 0, j(w.mileTimes || []), j(w.details || null), ended]);
   if (w.replace && res.affectedRows === 0) {
     // Focus Walk re-sends its open block as it grows: update the copy saved earlier
-    await conn.query('UPDATE workouts SET distance_m = ?, kcal = ?, active_kcal = ?, active_s = ?, max_mph = ?, details = ? WHERE started_at = FROM_UNIXTIME(? / 1000)',
-      [Math.round(num(w.distanceM)), Math.round(num(w.kcal)), Math.round(num(w.activeKcal)), Math.round(num(w.activeS)), Math.min(99.9, num(w.maxMph)), j(w.details || null), num(w.startedAt)]);
+    await conn.query('UPDATE workouts SET distance_m = ?, kcal = ?, active_kcal = ?, active_s = ?, max_mph = ?, details = ?, ended = GREATEST(ended, ?), rev = rev + 1, touched_at = NOW() WHERE started_at = FROM_UNIXTIME(? / 1000)',
+      [Math.round(num(w.distanceM)), Math.round(num(w.kcal)), Math.round(num(w.activeKcal)), Math.round(num(w.activeS)), Math.min(99.9, num(w.maxMph)), j(w.details || null), ended, num(w.startedAt)]);
   }
   return res.affectedRows === 1;
 }
@@ -135,8 +144,8 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, db: (await pool.query('SELECT 1'), 'mysql') });
     if (url.pathname === '/api/state' && req.method === 'GET') return send(res, 200, await getState());
     if (url.pathname === '/api/profile' && req.method === 'PUT') { await putProfile(await readBody(req)); return send(res, 200, { ok: true }); }
-    if (url.pathname === '/api/workouts' && req.method === 'POST') { const inserted = await addWorkout(await readBody(req)); return send(res, 200, { ok: true, inserted }); }
-    if (url.pathname === '/api/import' && req.method === 'POST') { await importAll(await readBody(req)); return send(res, 200, { ok: true }); }
+    if (url.pathname === '/api/workouts' && req.method === 'POST') { const inserted = await addWorkout(await readBody(req)); syncCloud(); return send(res, 200, { ok: true, inserted }); }
+    if (url.pathname === '/api/import' && req.method === 'POST') { await importAll(await readBody(req)); syncCloud(); return send(res, 200, { ok: true }); }
     if (url.pathname === '/api/log' && req.method === 'POST') {
       const { events = [] } = await readBody(req, 1024 * 1024);
       await fs.mkdir(path.join(DIR, 'logs'), { recursive: true });
@@ -177,4 +186,5 @@ for (let attempt = 1; ; attempt++) {
     await new Promise(r => setTimeout(r, 2000));
   }
 }
+startCloud(pool, DIR);
 server.listen(PORT, '127.0.0.1', () => console.log(`FIVE arena on http://localhost:${PORT}  (MySQL: ${process.env.DB_NAME || 'five_arena'})`));

@@ -9,6 +9,7 @@
     "setup-db": "./setup-db.sh"
   },
   "dependencies": {
+    "firebase-admin": "^13.10.0",
     "mysql2": "^3.11.0",
     "three": "^0.187.0"
   }

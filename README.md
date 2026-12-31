@@ -72,6 +72,24 @@ Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a
 - **Focus walks count in the arena.** Each focus block (focus plus the rest after it) is saved to the workout history in MySQL, updated every minute while you walk. If the server is down, blocks wait in the browser and are saved later. A day's walks add up: arena workouts and focus blocks together count toward the distance and calorie goals, and so toward the streak. Focus blocks give no XP.
 - Keys: ↵ start, Space pause (stops the belt), N skip, Esc end. During a pomodoro, ↵ and Esc ask before stopping anything: E ends, P pauses, any other key keeps going.
 
+## Sessions on your phone (Firebase + Vercel, optional)
+
+`web/` is a small public page, made for an iPhone, with today's miles, miles and calories per day (7, 30 or 90 days) and the session history. When a session ends (FINISH in the arena, or the end of a Focus Walk block), the server saves it to MySQL and then uploads it to Cloud Firestore. Without internet, sessions wait in MySQL and go up later; the first run uploads your existing history.
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project, then a **Firestore Database** in production mode, with the default database ID.
+2. In the database's **Rules** tab, paste `firestore.rules` and publish. Anyone can read sessions; nobody can write from the web.
+3. In **Project settings > Service accounts**, generate a new private key. Save it in this folder as `firebase-service-account.json` and never commit it. Add this line to `.env`, then restart the server:
+   ```
+   FIREBASE_SERVICE_ACCOUNT=firebase-service-account.json
+   ```
+4. In **Project settings > General**, add a web app and copy its `projectId` and `apiKey` into `web/config.js`. These two are public by design.
+5. In Vercel, import the repository and set **Root Directory** to `web` and the framework preset to **Other**. There is no build step.
+6. Open the site in Safari on the iPhone, then Share > **Add to Home Screen**.
+
+The page is public: anyone with the address can see the dates, times, distances and calories of your walks. The body profile is never uploaded. Resetting progress in the arena doesn't delete what is already in Firebase.
+
+To see the page with sample data, run `python3 -m http.server 8377 -d web` and open <http://localhost:8377/?demo>.
+
 ## Keyboard shortcuts
 
 | Key | Action |
@@ -99,6 +117,9 @@ Open <http://localhost:8765/focus> for a calm work mode: 25 minutes walking at a
 | `index.html` | The whole app: UI, FTMS Bluetooth, workout engine, stadium renderer, voice |
 | `hype.js` | Three.js hype animations and the Kaiju Squad (ES module) |
 | `server.mjs` | Local Node server (127.0.0.1 only): serves the page and a small JSON API backed by MySQL |
+| `cloud.mjs` | Uploads finished sessions from MySQL to Firestore |
+| `web/` | The public phone page (static, deployed to Vercel) |
+| `firestore.rules` | Firestore access rules: public read, no web writes |
 | `setup-db.sh`, `start.sh` | Database setup and startup |
 | `mac/` | Source for the Mac launcher app |
 

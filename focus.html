@@ -251,14 +251,14 @@ function kcalPerMin(mph) {
 let BLOCK = JSON.parse(localStorage.getItem('five-focus-block') || 'null');
 const PENDING_KEY = 'five-focus-pending';
 const saveBlock = () => localStorage.setItem('five-focus-block', JSON.stringify(BLOCK));
-function blockRecord(b) {
+function blockRecord(b, done) {
   return { day: b.day, startedAt: b.startedAt, distanceM: Math.round(b.distM), kcal: Math.round(b.kcal), activeKcal: Math.round(b.activeKcal), activeS: Math.round(b.walkS),
     pausedS: 0, sprints: 0, maxMph: Math.round(b.maxMph * 10) / 10, xp: 0, goalTimeS: null, goalHit: false, kcalHit: false, mileTimes: [],
-    details: { source: 'focus', goalMi: +BODY.goalMi, kcalGoal: BODY.kcalGoal }, replace: true };
+    details: { source: 'focus', goalMi: +BODY.goalMi, kcalGoal: BODY.kcalGoal }, replace: true, done: !!done };   // done: the block has ended, so the server uploads it to Firebase
 }
-async function pushBlocks(extra, keepalive) {
+async function pushBlocks(extra, { keepalive = false, done = false } = {}) {
   const q = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
-  if (extra && extra.distM >= 10) q[extra.startedAt] = blockRecord(extra);
+  if (extra && extra.distM >= 10) q[extra.startedAt] = blockRecord(extra, done);
   for (const [k, rec] of Object.entries(q)) {
     try {
       const r = await fetch('/api/workouts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec), keepalive });
@@ -272,13 +272,13 @@ function openBlock() {
   closeBlock();
   BLOCK = { startedAt: Date.now(), day: dayKey(), distM: 0, kcal: 0, activeKcal: 0, walkS: 0, maxMph: 0, sentAt: 0 }; saveBlock();
 }
-function closeBlock() { if (!BLOCK) return; pushBlocks(BLOCK); BLOCK = null; saveBlock(); }
+function closeBlock() { if (!BLOCK) return; pushBlocks(BLOCK, { done: true }); BLOCK = null; saveBlock(); }
 function syncBlock(force) {
   if (!BLOCK || (!force && Date.now() - BLOCK.sentAt < 60000)) return;
   BLOCK.sentAt = Date.now(); saveBlock();
   pushBlocks(BLOCK).then(ok => { $('warn').textContent = ok ? '' : 'Arena server not reachable: walks are kept here and saved when it is back.'; });
 }
-addEventListener('pagehide', () => { if (BLOCK) { saveBlock(); pushBlocks(BLOCK, true); } });
+addEventListener('pagehide', () => { if (BLOCK) { saveBlock(); pushBlocks(BLOCK, { keepalive: true }); } });
 function today() {
   const d = LOG[dayKey()] = Object.assign({ sessions: 0, focusS: 0, distM: 0, walkS: 0, kcal: 0, mileAt: 0, laps: [] }, LOG[dayKey()]);
   d.steps ??= d.distM / strideM();   // a day logged before steps were counted on their own
